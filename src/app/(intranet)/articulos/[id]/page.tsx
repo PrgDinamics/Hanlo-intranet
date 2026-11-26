@@ -7,6 +7,7 @@ import { cargarRefs } from "@/components/crud/ModuloPage";
 import { getSesion } from "@/lib/sesion";
 import { esNuevo } from "@/lib/nuevos";
 import { Badge } from "@/components/ui/Badge";
+import { AprobarArticulo } from "./AprobarArticulo";
 import ui from "@/components/ui/ui.module.css";
 import d from "@/components/crud/detalle.module.css";
 
@@ -22,6 +23,9 @@ export default async function ArticuloPage({ params }: PageProps<"/articulos/[id
     cargarRefs("articulos"),
   ]);
   if (!art) notFound();
+  const creador = art.por_revisar && art.creado_por
+    ? (await supabase.from("perfiles").select("nombre, email").eq("id", art.creado_por).maybeSingle()).data
+    : null;
 
   const rows: PrecioRow[] = (precios ?? []).map((p) => ({
     ...p,
@@ -33,9 +37,10 @@ export default async function ArticuloPage({ params }: PageProps<"/articulos/[id
     <>
       <PageHeader
         back={{ href: "/articulos", label: "Catálogo de artículos" }}
-        title={<>{art.descripcion}{esNuevo(art.created_at, art.revisado_at) && <> <Badge tono="info">Nuevo</Badge></>}</>}
+        title={<>{art.descripcion}{esNuevo(art.created_at, art.revisado_at) && <> <Badge tono="info">Nuevo</Badge></>}{art.por_revisar && <> <Badge tono="warn">Por revisar</Badge></>}</>}
         subtitle={<span className={ui.mono}>{art.codigo}</span>}
       />
+      {art.por_revisar && <AprobarArticulo id={id} creador={creador?.nombre || creador?.email || null} editable={editable} />}
       <div className={d.layout}>
         <div className={ui.card}>
           <div className={ui.cardHead}><span className={ui.cardTitle}><Package /> Datos del artículo</span></div>
