@@ -165,6 +165,9 @@ export const MODULOS: Record<string, Modulo> = {
     filtros: [FILTRO_ACTIVO, {
       // Filtro especial (ModuloPage): creados hace menos de 15 días (los que ya existían tienen revisado_at)
       name: "nuevo", label: "Artículos nuevos y anteriores", options: [{ value: "si", label: "Solo nuevos (últimos 15 días)" }],
+    }, {
+      // Creados por vendedores desde una cotización: no salen en la web hasta aprobarlos
+      name: "por_revisar", label: "Revisados y por revisar", options: [{ value: "true", label: "Solo por revisar (creados en cotizaciones)" }],
     }],
     campos: [
       { name: "codigo", label: "Id artículo (código)", type: "text", required: true, span: 4, upper: true },

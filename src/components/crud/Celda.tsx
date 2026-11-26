@@ -31,6 +31,7 @@ export function Celda({ col, row }: { col: Columna; row: Record<string, unknown>
         <>
           {v === null || v === undefined ? "" : String(v)}
           {esNuevo(row.created_at, row.revisado_at) && <> <Badge tono="info">Nuevo</Badge></>}
+          {row.por_revisar === true && <> <Badge tono="warn">Por revisar</Badge></>}
         </>
       );
     default:

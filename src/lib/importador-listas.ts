@@ -36,6 +36,8 @@ export type LecturaLista = {
   ignoradas: string[];
   avisos: AvisoLista[];
   fotos: Map<string, Foto>;
+  /** Fotos que ya están publicadas en internet (catálogo Global): se guarda el enlace, no se sube nada */
+  fotosUrl?: Map<string, string>;
   /** Lo que dice el propio archivo sobre el IGV de sus precios (null = no lo dice o es ambiguo) */
   igv: "incluido" | "sin" | null;
 };
@@ -622,10 +624,12 @@ export async function importarLista(
   // 2. Artículos: los nuevos se crean; en los existentes solo se completan datos vacíos
   const existentes = await articulosExistentes(supabase, productos.map((p) => p.codigo));
   const nuevos = productos.filter((p) => !existentes.has(p.codigo));
+  const esNuevoSet = new Set(nuevos);
   for (let i = 0; i < nuevos.length; i += 300) {
     const lote = nuevos.slice(i, i + 300).map((p) => ({
       codigo: p.codigo, descripcion: p.descripcion, detalle: p.detalle, empaque: p.empaque,
       unidad: "Unidad", linea_id: lineas.get(p.linea.toUpperCase()) ?? null,
+      foto_url: lectura.fotosUrl?.get(p.codigo) ?? null,
     }));
     const { data, error } = await supabase.from("articulos").insert(lote).select("id, codigo, linea_id, detalle, empaque, foto_url");
     if (error) throw new Error("Artículos: " + error.message);
@@ -634,7 +638,7 @@ export async function importarLista(
   let completados = 0;
   for (const p of productos) {
     const a = existentes.get(p.codigo);
-    if (!a || nuevos.includes(p)) continue;
+    if (!a || esNuevoSet.has(p)) continue;
     const cambios: Record<string, unknown> = {};
     // Textos que quedaron mal de una importación anterior ("[object Object]") se reemplazan
     const roto = (t: string | null | undefined) => !t || t.includes("[object Object]");
@@ -708,7 +712,8 @@ export async function importarLista(
     // Todos los artículos del proveedor por páginas (la API corta en 1000 filas)
     const previos = await todasLasFilas((a, b) =>
       supabase.from("articulo_proveedor").select("id").eq("proveedor_id", proveedorId).order("id").range(a, b));
-    const fuera = previos.map((r) => r.id as string).filter((id) => !ids.includes(id));
+    const enLista = new Set(ids);
+    const fuera = previos.map((r) => r.id as string).filter((id) => !enLista.has(id));
     for (let i = 0; i < fuera.length; i += 200) {
       const lote = fuera.slice(i, i + 200);
       const { error: eCol } = await supabase.from("articulo_proveedor_color").delete().in("articulo_proveedor_id", lote);
@@ -741,6 +746,16 @@ export async function importarLista(
       }),
     );
   }
+  // Enlaces de foto para artículos que ya existían sin foto
+  const sinFoto = productos.filter((p) => !esNuevoSet.has(p) && !existentes.get(p.codigo)?.foto_url && lectura.fotosUrl?.has(p.codigo));
+  for (let i = 0; i < sinFoto.length; i += 6) {
+    await Promise.all(sinFoto.slice(i, i + 6).map(async (p) => {
+      const { error } = await supabase.from("articulos").update({ foto_url: lectura.fotosUrl!.get(p.codigo)! }).eq("id", existentes.get(p.codigo)!.id);
+      if (error) errores.push(p.codigo); else subidas++;
+    }));
+  }
+  const conEnlace = nuevos.filter((p) => lectura.fotosUrl?.has(p.codigo)).length;
+  if (conEnlace) subidas += conEnlace;
   if (subidas) log.push(`${subidas} foto(s) nuevas`);
   if (errores.length) log.push(`No se pudieron subir ${errores.length} foto(s): ${errores.slice(0, 5).join(", ")}`);
 

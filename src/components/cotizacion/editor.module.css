@@ -399,3 +399,12 @@
   font-variant-numeric: tabular-nums;
 }
 .precioFijo:focus { box-shadow: none; }
+
+/* "Crear artículo" en un ítem libre */
+.linkBtn {
+  display: inline-flex; align-items: center; gap: 4px;
+  border: 0; background: none; padding: 0; cursor: pointer;
+  color: var(--brand-ink); font: inherit; font-weight: 600;
+}
+.linkBtn:hover { text-decoration: underline; }
+.linkBtn svg { width: 13px; height: 13px; }

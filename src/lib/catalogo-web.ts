@@ -37,7 +37,8 @@ export async function armarCatalogoWeb() {
     todasLasFilas((a, b) => sb.from("lineas").select("id, nombre").eq("activo", true).order("nombre").order("id").range(a, b)),
     todasLasFilas((a, b) => sb.from("articulos")
       .select("codigo, descripcion, detalle, empaque, linea_id, foto_url, created_at, revisado_at")
-      .eq("activo", true).order("descripcion").order("id").range(a, b)),
+      // Los creados por vendedores desde una cotización salen recién cuando el Administrador los aprueba
+      .eq("activo", true).eq("por_revisar", false).order("descripcion").order("id").range(a, b)),
   ]);
   const activas = new Set(lineas.map((l) => l.id as string));
   const ahora = Date.now();

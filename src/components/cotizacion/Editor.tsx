@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Empty } from "@/components/ui/Empty";
 import { cambiarEstado, guardarCotizacion, type CabeceraInput, type Faltante, type ItemInput } from "@/lib/acciones-cotizaciones";
 import { AvisoStock } from "./AvisoStock";
+import { CrearArticulo } from "./CrearArticulo";
 import { ultimosPreciosCliente, type UltimoPrecio } from "@/lib/acciones-busqueda";
 import { buscarCatalogo } from "@/lib/acciones-catalogo";
 import { RegistroForm } from "@/components/crud/RegistroForm";
@@ -158,13 +159,34 @@ export function Editor({
       },
     ]);
 
+  // Ítem libre que se está convirtiendo en artículo del catálogo
+  const [crearPara, setCrearPara] = useState<ItemState | null>(null);
+  const [avisoCrear, setAvisoCrear] = useState<string | null>(null);
+  /** El ítem libre pasa a ser de catálogo: conserva cantidad, color e impresión; precio y costo salen del artículo */
+  const convertirLibre = (key: string, a: ArticuloCat) => {
+    setAgregadosCat((l) => (l.some((x) => x.id === a.id) ? l.map((x) => (x.id === a.id ? a : x)) : [...l, a]));
+    setItems((list) => list.map((i) => {
+      if (i.key !== key) return i;
+      const max = maxDe(a, i.cantidad || 1);
+      return repreciar(i, {
+        articulo_id: a.id,
+        proveedor_id: max?.proveedor.proveedor_id ?? a.precios[0]?.proveedor_id ?? null,
+        descripcion: a.descripcion,
+        detalle: a.detalle ?? i.detalle,
+        unidad: a.unidad,
+        factor: max ? factorInicial : null,
+      }, ctx, cab.forma_pago_id, a);
+    }));
+  };
+
   /** Recalcula precio (tramo por cantidad) y costo de un ítem de catálogo */
   const repreciar = (
     it: ItemState, cambios: Partial<ItemState>, c: ContextoPrecio = ctx, formaId: string | null = cab.forma_pago_id,
+    artNuevo?: ArticuloCat,
   ): ItemState => {
     const n = { ...it, ...cambios };
     const imp = impDe(n, c);
-    const art = artPorId.get(n.articulo_id ?? "");
+    const art = artNuevo ?? artPorId.get(n.articulo_id ?? "");
     if (!art) {
       // Ítem libre: el precio es manual; solo se ajusta el costo con la impresión nueva
       const antes = impDe(it, c);
@@ -329,6 +351,7 @@ export function Editor({
     <div className={s.layout}>
       <div className={ui.stack}>
         {error && <div className={ui.alert}><AlertCircle /> {error}</div>}
+        {avisoCrear && <div className={ui.alert}><AlertCircle /> {avisoCrear}</div>}
 
         <div className={ui.card}>
           <div className={ui.cardHead}><span className={ui.cardTitle}>Datos generales</span></div>
@@ -509,7 +532,15 @@ export function Editor({
                                 ))}
                               </select>
                             ) : (
-                              <span className={s.meta}>{art ? "Sin proveedores registrados" : "Ítem libre"}</span>
+                              art ? <span className={s.meta}>Sin proveedores registrados</span> : (
+                                <span className={s.meta}>
+                                  Ítem libre ·{" "}
+                                  <button type="button" className={s.linkBtn} onClick={() => { setAvisoCrear(null); setCrearPara(it); }}
+                                    title="Guardarlo en el catálogo con su proveedor y precio">
+                                    <PackagePlus /> Crear artículo
+                                  </button>
+                                </span>
+                              )
                             )}
                             {art && art.precios.length > 0 && costoProv !== null && (
                               <div className={s.costoBox} title="Precio unitario del proveedor para esta cantidad (sin IGV)">
@@ -721,6 +752,13 @@ export function Editor({
         {UNIDADES.map((u) => <option key={u} value={u} />)}
       </datalist>
 
+      {crearPara && (
+        <CrearArticulo
+          inicial={{ descripcion: crearPara.descripcion, detalle: crearPara.detalle ?? "", unidad: crearPara.unidad, color: crearPara.color ?? "" }}
+          onClose={() => setCrearPara(null)}
+          onListo={(a, aviso) => { convertirLibre(crearPara.key, a); setCrearPara(null); setAvisoCrear(aviso ?? null); }}
+        />
+      )}
       <Modal open={nuevoCliente} onClose={() => setNuevoCliente(false)} title="Nuevo cliente">
         {nuevoCliente && (
           <RegistroForm
