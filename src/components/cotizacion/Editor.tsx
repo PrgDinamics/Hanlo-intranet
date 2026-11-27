@@ -31,6 +31,18 @@ import s from "./editor.module.css";
 
 export type ItemState = ItemInput & { key: string; verDetalle?: boolean };
 
+/**
+ * Número de un input type="number" sin ceros a la izquierda: con el valor en 0, escribir 5 dejaba "05"
+ * (React no corrige el texto porque 05 y 5 valen lo mismo). Se limpia el texto del campo y se devuelve el número.
+ */
+function numeroDe(e: React.ChangeEvent<HTMLInputElement>) {
+  const el = e.target;
+  if (/^0\d/.test(el.value)) el.value = el.value.replace(/^0+(?=\d)/, "");
+  return Number(el.value);
+}
+/** Al entrar al campo se selecciona el número, así lo que se escribe lo reemplaza */
+const seleccionar = (e: React.FocusEvent<HTMLInputElement>) => e.currentTarget.select();
+
 let seq = 0;
 const nuevaKey = () => `i${Date.now()}${seq++}`;
 
@@ -444,7 +456,7 @@ export function Editor({
             <label className={`${ui.field} ${ui.span3}`}>
               <span className={ui.label}>Validez (días)</span>
               <input className={ui.input} type="number" onWheel={(e) => e.currentTarget.blur()} min="0" value={cab.validez_dias}
-                onChange={(e) => setC("validez_dias", Number(e.target.value))} />
+                onFocus={seleccionar} onChange={(e) => setC("validez_dias", numeroDe(e))} />
             </label>
             <label className={`${ui.field} ${ui.span3}`}>
               <span className={ui.label}>Tiempo de entrega</span>
@@ -632,7 +644,7 @@ export function Editor({
                         </td>
                         <td>
                           <input className={`${ui.input} ${s.cellInput} ${s.right}`} type="number" onWheel={(e) => e.currentTarget.blur()} min="0" step="0.01" value={it.cantidad}
-                            onChange={(e) => cambiarCantidad(it, Number(e.target.value))} />
+                            onFocus={seleccionar} onChange={(e) => cambiarCantidad(it, numeroDe(e))} />
                         </td>
                         <td>
                           {maxItem && (
@@ -653,7 +665,7 @@ export function Editor({
                             <input className={`${ui.input} ${s.cellInput} ${s.right}`} type="number" onWheel={(e) => e.currentTarget.blur()} min={art ? aCentimoArriba(minimoVenta(art.precios, q, ctx, impItem).minimo) : 0} step="0.01"
                               value={it.precio_unitario}
                               style={bajo ? { borderColor: "var(--danger)" } : undefined}
-                              onChange={(e) => setI(it.key, { precio_unitario: Number(e.target.value) })}
+                              onFocus={seleccionar} onChange={(e) => setI(it.key, { precio_unitario: numeroDe(e) })}
                               onBlur={() => setI(it.key, { precio_unitario: round(it.precio_unitario, 2) })} />
                           )}
                           {maxItem ? (
@@ -677,7 +689,7 @@ export function Editor({
                               disabled={!it.impresion_colores} onClick={() => cambiarColores(it, it.impresion_colores - 1)}>−</button>
                             <input className={s.impNum} type="number" onWheel={(e) => e.currentTarget.blur()} min="0" max={MAX_COLORES} step="1" inputMode="numeric"
                               value={it.impresion_colores} aria-label="Colores del logo por producto"
-                              onChange={(e) => cambiarColores(it, Number(e.target.value))} />
+                              onFocus={seleccionar} onChange={(e) => cambiarColores(it, numeroDe(e))} />
                             <button type="button" className={s.impBtn} aria-label="Agregar un color"
                               disabled={it.impresion_colores >= MAX_COLORES} onClick={() => cambiarColores(it, it.impresion_colores + 1)}>+</button>
                           </div>
