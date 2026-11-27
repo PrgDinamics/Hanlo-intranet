@@ -346,6 +346,12 @@ export function Editor({
     });
   };
 
+  // Artículos importados en la cotización: solo se avisa, el vendedor escribe el tiempo de entrega
+  const diasImportados = useMemo(() => {
+    const dias = items.map((i) => artPorId.get(i.articulo_id ?? "")).filter((a) => a?.importado).map((a) => a!.dias_entrega ?? 10);
+    return dias.length ? Math.max(...dias) : null;
+  }, [items, artPorId]);
+
   const clienteOpts = useMemo(
     // El contacto distingue dos registros de la misma empresa
     () => datos.clientes.map((c) => ({
@@ -444,6 +450,11 @@ export function Editor({
               <span className={ui.label}>Tiempo de entrega</span>
               <input className={ui.input} value={cab.tiempo_entrega} placeholder="Ej. 3 días hábiles"
                 onChange={(e) => setC("tiempo_entrega", e.target.value)} />
+              {diasImportados !== null && (
+                <span className={ui.hint} style={{ color: "var(--warn)" }} role="note">
+                  Hay artículos importados: entrega aprox. {diasImportados} días hábiles
+                </span>
+              )}
             </label>
           </div>
         </div>
@@ -608,6 +619,7 @@ export function Editor({
                           )}
                           <div className={s.meta}>
                             {art && <>{art.codigo}{art.linea ? ` · ${art.linea}` : ""}</>}
+                            {art?.importado && <> · <Badge tono="brand">Importación</Badge></>}
                             {it.precio_costo > 0 && <>{art ? " · " : ""}Costo {money(it.precio_costo, moneda)}</>}
                             {margen !== null && (
                               <span className={margen < 0 ? s.neg : s.pos}> · margen {num(margen, 1)}%</span>
@@ -863,6 +875,7 @@ function Catalogo({
               <div className={s.catInfo}>
                 <div className={s.catTitle}>
                   {a.descripcion}{esNuevo(a.created_at, a.revisado_at) && <> <Badge tono="info">Nuevo</Badge></>}
+                  {a.importado && <> <Badge tono="brand">Importación · {a.dias_entrega ?? 10} días hábiles</Badge></>}
                 </div>
                 <div className={s.meta}>
                   {a.codigo} · {a.unidad}{a.linea ? ` · ${a.linea}` : ""}

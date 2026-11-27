@@ -30,6 +30,9 @@ export type ArticuloCat = {
   empaque: string | null;
   created_at: string;
   revisado_at: string | null;
+  /** Todos sus proveedores son de importación */
+  importado: boolean;
+  dias_entrega: number | null;
   precios: PrecioCat[];
 };
 export type DatosEditor = {
@@ -72,7 +75,7 @@ async function todos<T>(pagina: (desde: number, hasta: number) => PromiseLike<{ 
 }
 
 const SELECT_CATALOGO =
-  "id, codigo, descripcion, detalle, unidad, foto_url, stock_ref, empaque, created_at, revisado_at, linea:lineas(nombre), " +
+  "id, codigo, descripcion, detalle, unidad, foto_url, stock_ref, empaque, created_at, revisado_at, importado, dias_entrega, linea:lineas(nombre), " +
   "precios:articulo_proveedor(id, proveedor_id, precio_compra, precio_venta, precio_ciento, precio_millar, " +
   "desde_ciento, desde_millar, stock, stock_al, moneda, preferido, proveedor:proveedores(razon_social), " +
   "colores:articulo_proveedor_color(color, stock))";

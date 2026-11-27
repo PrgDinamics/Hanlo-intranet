@@ -36,7 +36,7 @@ export async function armarCatalogoWeb() {
   const [lineas, articulos] = await Promise.all([
     todasLasFilas((a, b) => sb.from("lineas").select("id, nombre").eq("activo", true).order("nombre").order("id").range(a, b)),
     todasLasFilas((a, b) => sb.from("articulos")
-      .select("codigo, descripcion, detalle, empaque, linea_id, foto_url, created_at, revisado_at")
+      .select("codigo, descripcion, detalle, empaque, linea_id, foto_url, created_at, revisado_at, importado, dias_entrega")
       // Los creados por vendedores desde una cotización salen recién cuando el Administrador los aprueba
       .eq("activo", true).eq("por_revisar", false).order("descripcion").order("id").range(a, b)),
   ]);
@@ -57,6 +57,9 @@ export async function armarCatalogoWeb() {
         foto: texto(a.foto_url),
         // Misma etiqueta que en la intranet: productos creados hace menos de 15 días
         nuevo: esNuevo(a.created_at, a.revisado_at, ahora),
+        // Llega del exterior: la web filtra nacionales / importados y muestra los días de entrega
+        importado: a.importado === true,
+        entrega_dias: a.importado === true ? Number(a.dias_entrega ?? 10) : null,
       })),
   };
 }

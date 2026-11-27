@@ -141,6 +141,8 @@ export const MODULOS: Record<string, Modulo> = {
       { name: "contacto_cargo", label: "Contacto: cargo", type: "text", span: 4 },
       { name: "contacto_telefono", label: "Contacto: teléfono", type: "text", span: 4 },
       { name: "contacto_email", label: "Contacto: correo", type: "email", span: 4 },
+      { name: "importacion", label: "Importación (los productos llegan del exterior)", type: "checkbox", span: 6, default: false },
+      { name: "dias_entrega", label: "Días hábiles de entrega", type: "number", span: 6, hint: "Se muestra como aviso en los artículos importados" },
       { name: "notas", label: "Notas", type: "textarea", span: 12 },
       ACTIVO,
     ],
@@ -149,6 +151,7 @@ export const MODULOS: Record<string, Modulo> = {
       { name: "razon_social", label: "Razón social" },
       { name: "contacto_nombre", label: "Contacto" },
       { name: "telefono", label: "Teléfono" },
+      { name: "importacion", label: "Importación", type: "sino" },
       { name: "activo", label: "Estado", type: "bool" },
     ],
   },
@@ -171,6 +174,9 @@ export const MODULOS: Record<string, Modulo> = {
     }, {
       // Creados por vendedores desde una cotización: no salen en la web hasta aprobarlos
       name: "por_revisar", label: "Revisados y por revisar", options: [{ value: "true", label: "Solo por revisar (creados en cotizaciones)" }],
+    }, {
+      // Importado: todos sus proveedores son de importación (lo calcula la base)
+      name: "importado", label: "Nacionales e importados", options: [{ value: "false", label: "Nacionales" }, { value: "true", label: "Importados" }],
     }],
     campos: [
       { name: "codigo", label: "Id artículo (código)", type: "text", required: true, span: 4, upper: true },
