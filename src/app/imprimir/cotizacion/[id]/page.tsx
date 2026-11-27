@@ -18,13 +18,10 @@ export default async function ImprimirPage({ params }: PageProps<"/imprimir/coti
   const { supabase } = await getSesion();
   const { data: c } = await supabase.from("v_cotizaciones").select("*").eq("id", id).maybeSingle();
   if (!c) notFound();
-  const [{ data: emp }, { data: cli }, { data: items }, { data: agente }] = await Promise.all([
+  const [{ data: emp }, { data: cli }, { data: items }] = await Promise.all([
     supabase.from("empresas").select("*").eq("id", c.empresa_id).single(),
     supabase.from("clientes").select("*").eq("id", c.cliente_id).single(),
     supabase.from("cotizacion_items").select("*").eq("cotizacion_id", id).order("orden"),
-    c.agente_id
-      ? supabase.from("agentes").select("nombre, email, telefono").eq("id", c.agente_id).maybeSingle()
-      : Promise.resolve({ data: null }),
   ]);
   const hayDescuento = (items ?? []).some((i) => Number(i.descuento_pct) > 0);
   // Fotos del catálogo para cada ítem
@@ -40,8 +37,8 @@ export default async function ImprimirPage({ params }: PageProps<"/imprimir/coti
 
   return (
     <div className={s.page}>
-      <ImprimirBoton />
-      <article className={s.hoja}>
+      <ImprimirBoton nombre={`${c.codigo} ${c.cliente_nombre ?? ""}`} />
+      <article className={s.hoja} data-hoja>
         {marca && <div className={s.marca}>{marca}</div>}
         <header className={s.head}>
           <div className={s.emisor}>
@@ -118,7 +115,7 @@ export default async function ImprimirPage({ params }: PageProps<"/imprimir/coti
           </tbody>
         </table>
 
-        <div className={s.pie}>
+        <div className={s.pie} data-bloque>
           <div className={s.obs}>
             {c.observaciones && (<><h3>Observaciones</h3><p>{c.observaciones}</p></>)}
             <p className={s.pago}><strong>Forma de pago:</strong> {c.forma_pago_nombre ?? "A convenir"}</p>
@@ -133,15 +130,7 @@ export default async function ImprimirPage({ params }: PageProps<"/imprimir/coti
           </table>
         </div>
 
-        {emp?.pie_cotizacion && <div className={s.condiciones}>{emp.pie_cotizacion}</div>}
-
-        <footer className={s.firma}>
-          <div>
-            <p>Atentamente,</p>
-            <p className={s.fuerte}>{agente?.nombre ?? emp?.razon_social}</p>
-            {agente && <p>{[agente.telefono, agente.email].filter(Boolean).join(" · ")}</p>}
-          </div>
-        </footer>
+        {emp?.pie_cotizacion && <div className={s.condiciones} data-bloque>{emp.pie_cotizacion}</div>}
       </article>
     </div>
   );
