@@ -154,7 +154,7 @@ Sin el token todo funciona igual y esos botones no aparecen.
 
 * **Empresas por usuario:** en Configuración > Usuarios cada usuario tiene una casilla por empresa (RUC). Solo cotiza con las marcadas (y activas); el Administrador, con todas. Quien tiene "Ver y editar las cotizaciones de todos" puede editar, emitir o anular las de cualquier empresa, pero para crear, duplicar o sacar una nueva versión necesita la empresa asignada. Una empresa nueva hay que marcarla a quien deba usarla.
 * **Tipo de cambio:** ya no hay módulo de tipos de cambio ni SUNAT. Cada empresa tiene su T.C. fijo (estándar 3.40, entre 2.50 y 5.00) y toda cotización toma el vigente al guardarse. Para el límite de venta se usa el mayor entre el de la cotización y el de la empresa.
-* **Artículos nuevos:** los que llegan al subir una lista de proveedor salen con la etiqueta "Nuevo" durante 15 días o hasta que alguien pulse "Ya lo revisé" en su ficha. En Artículos se filtran con "Solo nuevos". Los creados a mano no salen como nuevos.
+* **Artículos nuevos:** los que llegan al subir una lista de proveedor salen con la etiqueta "Nuevo" durante 15 días; los que ya existían nunca. En Artículos se filtran con "Solo nuevos". Los creados a mano no salen como nuevos.
 
 ## Interactividad en el editor
 
@@ -186,3 +186,68 @@ No hace falta tocar el `.htaccess` de la web: `hanloinnova.com/revistas/<nombre>
 ## Pendiente para siguientes fases
 
 * Envío de la cotización por correo (Resend) y por WhatsApp.
+
+## Catálogo de la web (20/11/2026)
+
+La intranet publica `public_html/datos/catalogo.json` en el cPanel (mismas variables CPANEL_* que las revistas). La web hanloinnova.com lo lee desde su mismo dominio. Lleva solo código, nombre, detalle, empaque, línea, foto y la marca "Nuevo"; nunca precios, costos, proveedores, stock, clientes ni usuarios. Solo artículos activos de líneas activas.
+
+Se publica solo al importar una lista de proveedor o la carga inicial, al crear, editar o borrar artículos y líneas y en la tarea diaria (`/api/keepalive`). También con el botón "Publicar en la web" de Artículos, que muestra la fecha de la última publicación. Antes de reescribir deja `catalogo.bak.json`, y si el catálogo saliera vacío no lo publica para no vaciar la web. Si el cPanel falla, lo que hizo el usuario se guarda igual.
+
+## Clientes en la web (20/11/2026)
+
+En Web > Clientes en la web (mismo permiso que Revistas virtuales) se manejan los logos de la cinta "Empresas que confían en nosotros" de hanloinnova.com: agregar con nombre y logo, cambiar el orden, ocultar, editar y quitar. No tiene relación con los clientes de las cotizaciones.
+
+* El logo se prepara en el navegador: quita el fondo blanco de los bordes, recorta lo vacío y lo deja en PNG de 120 px de alto. Acepta PNG, JPG, WebP y SVG de hasta 1 MB; el SVG se convierte a PNG.
+* En el cPanel: `public_html/datos/clientes/<nombre>-<versión>.png` y la lista `public_html/datos/clientes.json` (con `clientes.bak.json`). Al reemplazar un logo cambia el nombre del archivo y se borra el anterior.
+* La primera vez que se abre la pantalla (si aún no existe clientes.json) copia sola los 12 logos que la web traía fijos desde hanloinnova.com/img/clientes. Si ya no se quiere alguno, se quita o se oculta.
+
+## Portada de la web (20/11/2026)
+
+En Web > Portada de la web (mismo permiso que Revistas virtuales) se cambian las 5 imágenes del lado derecho de la portada de hanloinnova.com y la etiqueta de abajo (hoy "Eco / Línea nature"). El título y el párrafo de la izquierda no cambian.
+
+* Cada casillero (1 arriba a la izquierda, 2 arriba a la derecha, 3 al centro, 4 abajo a la izquierda, 5 abajo a la derecha) puede usar una imagen subida, la foto de un artículo por su código o la imagen de siempre.
+* Las imágenes subidas se dejan en el navegador en JPG de 800 px de lado sobre fondo blanco y van a `public_html/datos/portada/<n>-<versión>.jpg`. Las que dejan de usarse se borran.
+* Etiqueta: texto grande (12 letras) y pequeño (40). Vacíos, no se muestra. Enlace opcional a una revista publicada o a una categoría del catálogo.
+* Se publica en `public_html/datos/portada.json` (con `portada.bak.json`). "Volver a la de siempre" lo borra y la web usa su portada original.
+
+
+## Catálogo Global Promo Items (26/11/2026)
+
+En Importar desde Excel, pestaña "Catálogo Global (XML)". Se suben juntos los XML que envía Global: `globalcatalog2.xml`, `globalstock.xml` y `globalprices.xml` (si llega también `globalcatalog.xml`, se ignora).
+
+* El navegador lee los XML (unos 30 MB) y sube un JSON de unos 3 MB al bucket `importaciones`; el servidor lo revisa (`src/lib/global-xml.ts`) y usa el mismo importador de las listas Excel.
+* Código del artículo: `GP` + referencia de Global (GP1011). Línea: la primera categoría de Global que no sea Novedades, Outlet, Marcas y similares.
+* Foto: el enlace de Global (`cdn.globalpromoitems.com`), sin subir imágenes a Supabase.
+* Precios aéreos con IGV, guardados sin IGV: muestra = primer tramo con precio, ciento = tramo de 100 (desde 100), millar = tramo de 1000 (desde 1000). Si el producto no se vende en 100, no lleva precio x ciento.
+* Stock: solo lo disponible ya (`available = immediately`), por color y talla. "S/C" queda como ÚNICO.
+* Al volver a importar se actualizan precios y stock; los nombres corregidos a mano no se pisan. No necesita migración.
+
+## Crear artículo desde la cotización (26/11/2026)
+
+En un ítem libre aparece "Crear artículo". Abre un formulario con descripción, detalle, línea (o una nueva), unidad, empaque, proveedor (o uno nuevo con RUC y razón social, con búsqueda en SUNAT si está activa), código del proveedor, precios (muestra, ciento y millar, con opción "incluyen IGV"), color, stock y foto. Al guardar, el ítem pasa a ser de catálogo.
+
+* Lo pueden usar todos los usuarios. El código lo pone el sistema (HL0001, HL0002...).
+* Antes de crear muestra los artículos con nombre parecido, con "Usar este" para no duplicar.
+* Todo se crea de una vez en la base (`crear_articulo_rapido`). Si la línea o el RUC ya existen, se usan esos.
+* Lo que crea quien no tiene permiso de artículos queda "Por revisar": se cotiza al momento, pero no sale en la web hasta que alguien con ese permiso lo apruebe en la ficha del artículo. En Artículos hay un filtro "Solo por revisar".
+* Requiere la migración `20261127000000_articulo_desde_cotizacion.sql`.
+
+## Clientes por vendedor (27/11/2026)
+
+* Cada usuario ve y edita solo los clientes que registró (y los de las cotizaciones que puede ver). El Administrador y los roles con el permiso "Ver y editar los clientes de todos" (antes "Crear y editar clientes") ven todos.
+* Todos pueden crear clientes. Contacto con nombre y apellido obligatorios.
+* El RUC se puede repetir: cada vendedor tiene su registro y nadie le avisa que ya existe.
+* Mismo contacto (mismo RUC y primer nombre + primer apellido, o mismo correo, o mismo teléfono; sin mayúsculas, tildes, ñ ni signos): el registro posterior de otro vendedor queda bloqueado. Sus cotizaciones quedan "Por aprobar" con el aviso "Esta empresa ya está registrada" (sin decir de quién). Al aprobar una, ese cliente queda autorizado; si luego cambia el contacto, se vuelve a revisar.
+* El Administrador ve en la lista las marcas "Mismo contacto" y "RUC repetido", y en la ficha del cliente todos los registros de la empresa con su vendedor y contacto. Ahí también reasigna el vendedor.
+* Los clientes que ya existían quedaron con el vendedor de su última cotización (los demás, sin vendedor) y autorizados.
+* La cotización impresa dice "Atención: nombre apellido, cargo".
+* Requiere la migración `20261128000000_clientes_por_vendedor.sql`.
+
+## Proveedores de importación (27/11/2026)
+
+* En la ficha del proveedor: "Importación (los productos llegan del exterior)" y "Días hábiles de entrega". El RUC 20602469515 (Global Promo Items) queda marcado con 10 días.
+* Un artículo es importado cuando todos sus proveedores son de importación; si también lo tiene uno nacional, cuenta como nacional. `articulos.importado` y `articulos.dias_entrega` se calculan solos (triggers).
+* Etiqueta "Importación" en la lista y ficha de artículos y en el catálogo de la cotización; filtro "Nacionales / Importados" en Artículos.
+* En la cotización, si hay importados, aparece un aviso junto a "Tiempo de entrega" (el vendedor lo escribe; no se llena solo).
+* La web recibe `importado` y `entrega_dias` por artículo en `catalogo.json`.
+* Requiere la migración `20261129000000_proveedores_importacion.sql`.
