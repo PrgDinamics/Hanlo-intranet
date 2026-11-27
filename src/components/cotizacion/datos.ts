@@ -34,7 +34,7 @@ export type ArticuloCat = {
 };
 export type DatosEditor = {
   empresas: { id: string; razon_social: string; igv_pct: number; margen_pct: number; factores: string; costo_impresion: number; tipo_cambio: number }[];
-  clientes: { id: string; nombre: string; num_doc: string }[];
+  clientes: { id: string; nombre: string; num_doc: string; contacto_nombre: string | null; contacto_apellido: string | null }[];
   agentes: { id: string; nombre: string }[];
   formas: { id: string; nombre: string; dias_credito: number; recargo_pct: number }[];
   /** Solo los artículos que ya están en la cotización; el resto se busca con buscarCatalogo */
@@ -129,7 +129,7 @@ export async function cargarDatosEditor(articuloIds: string[] = [], empresaDeLaC
   const [emp, asignadas, cliData, age, fp, articulos] = await Promise.all([
     supabase.from("empresas").select("id, razon_social, igv_pct, margen_pct, factores, costo_impresion, tipo_cambio").eq("activo", true).order("razon_social"),
     supabase.from("perfil_empresas").select("empresa_id").eq("perfil_id", perfil.id),
-    todos((a, b) => supabase.from("clientes").select("id, nombre, num_doc").eq("activo", true).order("nombre").range(a, b)),
+    todos((a, b) => supabase.from("clientes").select("id, nombre, num_doc, contacto_nombre, contacto_apellido").eq("activo", true).order("nombre").range(a, b)),
     supabase.from("agentes").select("id, nombre").eq("activo", true).order("nombre"),
     supabase.from("formas_pago").select("id, nombre, dias_credito, recargo_pct").eq("activo", true).order("dias_credito"),
     articulosPorId(supabase, articuloIds),

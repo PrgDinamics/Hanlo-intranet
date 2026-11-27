@@ -27,7 +27,7 @@ export type Campo = {
 export type Columna = {
   name: string; // admite rutas "linea.nombre"
   label: string;
-  type?: "text" | "mono" | "money" | "number" | "bool" | "sino" | "date" | "badge" | "image" | "nuevo";
+  type?: "text" | "mono" | "money" | "number" | "bool" | "sino" | "date" | "badge" | "image" | "nuevo" | "cliente" | "contacto";
   /** Para type badge: valor → tono */
   tonos?: Record<string, string>;
   labels?: Record<string, string>;
@@ -83,11 +83,12 @@ export const MODULOS: Record<string, Modulo> = {
     descripcion: "Empresas (con RUC) a las que se cotiza",
     ruta: "/clientes",
     permiso: "crea_cliente",
-    select: "*",
+    // mismo_contacto y ruc_repetido solo dan resultado a quien ve todos los clientes (los demás reciben false / 0)
+    select: "*, mismo_contacto, ruc_repetido, propietario:perfiles!clientes_propietario_id_fkey(nombre)",
     // Solo se cotiza a empresas: el documento siempre es RUC
     consulta: { doc: "num_doc", nombre: "nombre", direccion: "direccion" },
     detalle: true,
-    busqueda: ["nombre", "num_doc", "contacto_nombre", "email"],
+    busqueda: ["nombre", "num_doc", "contacto_nombre", "contacto_apellido", "email"],
     orden: { col: "nombre", asc: true },
     filtros: [FILTRO_ACTIVO],
     campos: [
@@ -96,7 +97,8 @@ export const MODULOS: Record<string, Modulo> = {
       { name: "direccion", label: "Dirección", type: "text", span: 12 },
       { name: "telefono", label: "Teléfono", type: "text", span: 6 },
       { name: "email", label: "Correo", type: "email", span: 6 },
-      { name: "contacto_nombre", label: "Contacto: nombres y apellidos", type: "text", span: 8 },
+      { name: "contacto_nombre", label: "Contacto: nombre", type: "text", required: true, span: 4 },
+      { name: "contacto_apellido", label: "Contacto: apellido", type: "text", required: true, span: 4 },
       { name: "contacto_doc", label: "Contacto: N° doc. ID", type: "text", span: 4 },
       { name: "contacto_cargo", label: "Contacto: cargo", type: "text", span: 4 },
       { name: "contacto_telefono", label: "Contacto: teléfono", type: "text", span: 4 },
@@ -106,8 +108,9 @@ export const MODULOS: Record<string, Modulo> = {
     ],
     columnas: [
       { name: "num_doc", label: "RUC", type: "mono" },
-      { name: "nombre", label: "Cliente" },
-      { name: "contacto_nombre", label: "Contacto" },
+      { name: "nombre", label: "Cliente", type: "cliente" },
+      { name: "contacto_nombre", label: "Contacto", type: "contacto" },
+      { name: "propietario.nombre", label: "Vendedor" },
       { name: "telefono", label: "Teléfono" },
       { name: "activo", label: "Estado", type: "bool" },
     ],

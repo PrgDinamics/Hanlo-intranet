@@ -25,6 +25,17 @@ export function Celda({ col, row }: { col: Columna; row: Record<string, unknown>
       return <span className={ui.mono}>{String(v ?? "")}</span>;
     case "image":
       return <FotoZoom src={v ? String(v) : null} titulo={String(row.descripcion ?? row.nombre ?? "")} tam={40} />;
+    case "cliente":
+      // Repetidos por RUC: solo los ve quien ve todos los clientes (para los demás llegan en false / 0)
+      return (
+        <>
+          {String(v ?? "")}
+          {row.mismo_contacto === true && <> <Badge tono="danger">Mismo contacto</Badge></>}
+          {Number(row.ruc_repetido) > 0 && row.mismo_contacto !== true && <> <Badge tono="warn">RUC repetido</Badge></>}
+        </>
+      );
+    case "contacto":
+      return <>{[row.contacto_nombre, row.contacto_apellido].filter(Boolean).join(" ")}</>;
     case "nuevo":
       // Texto con la etiqueta "Nuevo" (artículos de una lista de proveedor, 15 días o hasta revisarlos)
       return (

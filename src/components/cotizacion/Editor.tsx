@@ -12,6 +12,7 @@ import { cambiarEstado, guardarCotizacion, type CabeceraInput, type Faltante, ty
 import { AvisoStock } from "./AvisoStock";
 import { CrearArticulo } from "./CrearArticulo";
 import { ultimosPreciosCliente, type UltimoPrecio } from "@/lib/acciones-busqueda";
+import { clienteBloqueado } from "@/lib/acciones-clientes";
 import { buscarCatalogo } from "@/lib/acciones-catalogo";
 import { RegistroForm } from "@/components/crud/RegistroForm";
 import { convertir, fecha, money, num, round, SIMBOLO, type Moneda } from "@/lib/format";
@@ -55,12 +56,15 @@ export function Editor({
   // Stock insuficiente al emitir: la cotización ya quedó guardada como borrador
   const [stockAviso, setStockAviso] = useState<{ id: string; faltantes: Faltante[] } | null>(null);
   const [ultimos, setUltimos] = useState<Record<string, UltimoPrecio>>({});
+  const [clienteRep, setClienteRep] = useState(false);
 
   // Historial: último precio cotizado a este cliente por artículo
   useEffect(() => {
     let vivo = true;
     const id = cab.cliente_id;
     (id ? ultimosPreciosCliente(id) : Promise.resolve({})).then((r) => vivo && setUltimos(r));
+    // Empresa ya registrada por otro vendedor con el mismo contacto: al emitir queda por aprobar
+    clienteBloqueado(id).then((b) => vivo && setClienteRep(b));
     return () => { vivo = false; };
   }, [cab.cliente_id]);
 
@@ -343,7 +347,11 @@ export function Editor({
   };
 
   const clienteOpts = useMemo(
-    () => datos.clientes.map((c) => ({ value: c.id, label: c.nombre, sub: c.num_doc })),
+    // El contacto distingue dos registros de la misma empresa
+    () => datos.clientes.map((c) => ({
+      value: c.id, label: c.nombre,
+      sub: [c.num_doc, [c.contacto_nombre, c.contacto_apellido].filter(Boolean).join(" ")].filter(Boolean).join(" · "),
+    })),
     [datos.clientes],
   );
 
@@ -382,6 +390,11 @@ export function Editor({
                 </button>
               )}
               </div>
+              {clienteRep && cab.cliente_id && (
+                <span className={s.stockMal} role="alert">
+                  Esta empresa ya está registrada. Al emitir, la cotización quedará pendiente de autorización del Administrador.
+                </span>
+              )}
             </div>
             <label className={`${ui.field} ${ui.span4}`}>
               <span className={ui.label}>Agente comercial</span>

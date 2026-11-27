@@ -674,9 +674,19 @@ export async function ejecutarImportacion(
 
   // Clientes
   if (r.Clientes?.length) {
-    for (const grupo of lote(r.Clientes)) {
-      const filas = grupo.map((x) => x.datos);
-      const { error } = await supabase.from("clientes").upsert(filas, { onConflict: "tipo_doc,num_doc" });
+    // El RUC ya no es único (cada vendedor tiene su registro): se actualiza el registro más antiguo de ese RUC
+    const previos = await todasLasFilas((a, b) => supabase.from("clientes").select("id, tipo_doc, num_doc").order("created_at").order("id").range(a, b));
+    const porDoc = new Map<string, string>();
+    for (const c of previos) { const k = `${c.tipo_doc}|${c.num_doc}`.toLowerCase(); if (!porDoc.has(k)) porDoc.set(k, c.id as string); }
+    const existentes = r.Clientes.filter((x) => porDoc.has(x.clave.toLowerCase()));
+    const nuevos = r.Clientes.filter((x) => !porDoc.has(x.clave.toLowerCase()));
+    for (const grupo of lote(existentes)) {
+      const filas = grupo.map((x) => ({ ...x.datos, id: porDoc.get(x.clave.toLowerCase()) }));
+      const { error } = await supabase.from("clientes").upsert(filas, { onConflict: "id" });
+      if (error) fallo("Clientes", error.message);
+    }
+    for (const grupo of lote(nuevos)) {
+      const { error } = await supabase.from("clientes").insert(grupo.map((x) => x.datos));
       if (error) fallo("Clientes", error.message);
     }
     log.push(`${r.Clientes.length} cliente(s)`);

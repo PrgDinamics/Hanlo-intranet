@@ -6,7 +6,10 @@ import { esPermiso, type Permiso } from "@/lib/permisos";
 
 export type Permisos = {
   es_admin: boolean;
+  /** Todos crean clientes (quedan como suyos) */
   crea_cliente: boolean;
+  /** Ve y edita los clientes de todos los vendedores, y los repetidos por RUC */
+  clientes_todos: boolean;
   crea_articulo: boolean;
   /** Monto máximo en soles sin aprobación. null = sin límite */
   limite_venta: number | null;
@@ -58,7 +61,8 @@ export const getSesion = cache(async () => {
   const fila = (Array.isArray(p) ? p[0] : p) as Permisos | undefined;
   const permisos: Permisos = {
     es_admin: perfil.rol === "admin",
-    crea_cliente: perfil.rol === "admin" || !!fila?.crea_cliente,
+    crea_cliente: true,
+    clientes_todos: perfil.rol === "admin" || ((acc as string[] | null) ?? []).includes("clientes"),
     crea_articulo: perfil.rol === "admin" || !!fila?.crea_articulo,
     limite_venta: perfil.rol === "admin" || fila?.limite_venta == null ? null : Number(fila.limite_venta),
     acciones: ((acc as string[] | null) ?? []).filter(esPermiso),

@@ -6,7 +6,7 @@
 export const PERMISOS = [
   { clave: "cotizaciones_todas", grupo: "Cotizaciones", label: "Ver y editar las cotizaciones de todos", hint: "Sin este permiso solo ve las suyas y las de su agente" },
   { clave: "aprobar", grupo: "Cotizaciones", label: "Aprobar cotizaciones que superan el límite", hint: "También emite sin tope de límite" },
-  { clave: "clientes", grupo: "Maestros", label: "Crear y editar clientes" },
+  { clave: "clientes", grupo: "Maestros", label: "Ver y editar los clientes de todos", hint: "Sin este permiso cada usuario ve y edita solo los clientes que registró. Con él también ve los repetidos por RUC" },
   { clave: "articulos", grupo: "Maestros", label: "Crear y editar artículos, precios, proveedores y líneas" },
   { clave: "importar", grupo: "Maestros", label: "Subir Excel (listas de stock y carga inicial)" },
   { clave: "formas_pago", grupo: "Configuración", label: "Formas de pago" },
