@@ -16,12 +16,13 @@ export default async function CotizacionPage({ params }: PageProps<"/cotizacione
   const { data: c } = await supabase.from("v_cotizaciones").select("*").eq("id", id).maybeSingle();
   if (!c) notFound();
 
-  const [{ data: items }, { data: hist }, { data: versiones }, { data: usuarios }] = await Promise.all([
+  const [{ data: items }, { data: hist }, { data: versiones }, { data: usuarios }, { data: bloqueado }] = await Promise.all([
     supabase.from("cotizacion_items").select("*, proveedor:proveedores(razon_social)").eq("cotizacion_id", id).order("orden"),
     supabase.from("cotizacion_historial").select("*").eq("cotizacion_id", id).order("created_at", { ascending: false }),
     supabase.from("v_cotizaciones").select("id, codigo, version, estado, total, moneda")
       .eq("empresa_id", c.empresa_id).eq("serie", c.serie).eq("numero", c.numero).order("version"),
     supabase.from("perfiles").select("id, nombre"),
+    supabase.rpc("cliente_bloqueado", { p_id: c.cliente_id }),
   ]);
   const nombreUsuario = new Map((usuarios ?? []).map((u) => [u.id, u.nombre]));
   const costo = (items ?? []).reduce((a, i) => a + Number(i.cantidad) * Number(i.precio_costo), 0);
@@ -42,6 +43,8 @@ export default async function CotizacionPage({ params }: PageProps<"/cotizacione
         estado={c.estado as EstadoCotizacion}
         esAdmin={puede(permisos, "aprobar")}
         limite={permisos.limite_venta}
+        clienteBloqueado={bloqueado === true}
+        clienteId={c.cliente_id}
         superaLimite={
           !puede(permisos, "aprobar") && permisos.limite_venta !== null &&
           (c.moneda === "USD" ? Number(c.total) * Number(c.tipo_cambio ?? 1) : Number(c.total)) > permisos.limite_venta

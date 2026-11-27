@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { History, Plus, User } from "lucide-react";
+import { Building2, History, Plus, ShieldAlert, User } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
+import { AsignarVendedor } from "./AsignarVendedor";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EstadoBadge } from "@/components/ui/Badge";
 import { Empty } from "@/components/ui/Empty";
@@ -30,6 +32,16 @@ export default async function ClientePage({ params }: PageProps<"/clientes/[id]"
   ]);
   if (!cli) notFound();
 
+  // Repetidos por RUC: el detalle solo lo ve quien ve todos los clientes; el vendedor solo sabe si está bloqueado
+  type Registro = { id: string; nombre: string; vendedor: string; contacto: string | null; cargo: string | null; telefono: string | null;
+    email: string | null; creado: string; cotizaciones: number; mismo_contacto: boolean; autorizado: boolean };
+  const [{ data: regs }, { data: bloqueado }, { data: usuarios }] = await Promise.all([
+    permisos.clientes_todos ? supabase.rpc("registros_empresa", { p_id: id }) : Promise.resolve({ data: [] as Registro[] }),
+    supabase.rpc("cliente_bloqueado", { p_id: id }),
+    permisos.clientes_todos ? supabase.from("perfiles").select("id, nombre").eq("activo", true).order("nombre") : Promise.resolve({ data: [] }),
+  ]);
+  const registros = (regs ?? []) as Registro[];
+
   const enSoles = (c: (typeof lista)[number]) => (c.moneda === "USD" ? Number(c.total) * Number(c.tipo_cambio ?? 1) : Number(c.total));
   const validas = lista.filter((c) => c.estado !== "anulada" && c.estado !== "borrador");
   const aceptadas = validas.filter((c) => c.estado === "aceptada");
@@ -47,6 +59,57 @@ export default async function ClientePage({ params }: PageProps<"/clientes/[id]"
           </Link>
         }
       />
+      {bloqueado === true && !permisos.clientes_todos && (
+        <div className={ui.alert} style={{ marginBottom: 14, background: "var(--warn-soft)", color: "var(--warn)" }}>
+          <ShieldAlert /> Esta empresa ya está registrada. Tus cotizaciones a este cliente quedarán pendientes de autorización del Administrador.
+        </div>
+      )}
+      {permisos.clientes_todos && (
+        <div style={{ marginBottom: 14 }}>
+          <AsignarVendedor clienteId={id} actual={cli.propietario_id} usuarios={(usuarios ?? []) as { id: string; nombre: string }[]} />
+        </div>
+      )}
+      {permisos.clientes_todos && registros.length > 1 && (
+        <div className={ui.card} style={{ marginBottom: 18 }}>
+          <div className={ui.cardHead}>
+            <span className={ui.cardTitle}>
+              <Building2 /> Esta empresa en el sistema
+              <span className={ui.muted} style={{ fontWeight: 400 }}>· {registros.length} registros con el RUC {cli.num_doc}</span>
+            </span>
+          </div>
+          {bloqueado === true && (
+            <div style={{ padding: "0 18px 10px" }}>
+              <div className={ui.alert} style={{ background: "var(--warn-soft)", color: "var(--warn)" }}>
+                <ShieldAlert /> Este registro tiene el mismo contacto que uno anterior de otro vendedor: sus cotizaciones quedan por aprobar.
+                Al aprobar una, este cliente queda autorizado.
+              </div>
+            </div>
+          )}
+          <div className={ui.tableWrap}>
+            <table className={ui.table}>
+              <thead><tr><th>Vendedor</th><th>Contacto</th><th>Teléfono</th><th>Correo</th><th>Registrado</th><th className={ui.num}>Cotizaciones</th></tr></thead>
+              <tbody>
+                {registros.map((r) => (
+                  <tr key={r.id} style={r.id === id ? { background: "var(--brand-soft, #fff8e1)" } : undefined}>
+                    <td>
+                      {r.id === id ? <strong>{r.vendedor}</strong> : <Link href={`/clientes/${r.id}`} style={{ color: "var(--brand-ink)" }}>{r.vendedor}</Link>}
+                      {r.id === id && <> <Badge tono="muted">este</Badge></>}
+                    </td>
+                    <td>
+                      {r.contacto ?? <span className={ui.muted}>Sin contacto</span>}{r.cargo ? <span className={ui.muted}> · {r.cargo}</span> : null}
+                      {r.mismo_contacto && <> <Badge tono="danger">Mismo contacto</Badge></>}
+                    </td>
+                    <td>{r.telefono}</td>
+                    <td>{r.email}</td>
+                    <td>{fecha(r.creado)}</td>
+                    <td className={ui.num}>{r.cotizaciones}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
       <div className={d.layout}>
         <div className={ui.card}>
           <div className={ui.cardHead}><span className={ui.cardTitle}><User /> Datos del cliente</span></div>

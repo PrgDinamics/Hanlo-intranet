@@ -67,7 +67,7 @@ export default async function ImprimirPage({ params }: PageProps<"/imprimir/coti
             <p className={s.fuerte}>{cli?.nombre}</p>
             <p>{cli?.tipo_doc} {cli?.num_doc}</p>
             {cli?.direccion && <p>{cli.direccion}</p>}
-            {cli?.contacto_nombre && <p>Atención: {cli.contacto_nombre}{cli.contacto_cargo ? `, ${cli.contacto_cargo}` : ""}</p>}
+            {cli?.contacto_nombre && <p>Atención: {[cli.contacto_nombre, cli.contacto_apellido].filter(Boolean).join(" ")}{cli.contacto_cargo ? `, ${cli.contacto_cargo}` : ""}</p>}
           </div>
           <div>
             <h3>Condiciones</h3>

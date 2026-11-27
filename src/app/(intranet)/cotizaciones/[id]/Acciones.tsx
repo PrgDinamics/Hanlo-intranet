@@ -23,8 +23,11 @@ const BOTON: Partial<Record<EstadoCotizacion, { label: string; icon: React.Eleme
 };
 
 export function Acciones({
-  id, estado, esAdmin, superaLimite, limite,
+  id, estado, esAdmin, superaLimite, limite, clienteBloqueado = false, clienteId,
 }: {
+  /** La empresa ya estaba registrada por otro vendedor con el mismo contacto */
+  clienteBloqueado?: boolean;
+  clienteId?: string;
   id: string;
   estado: EstadoCotizacion;
   esAdmin: boolean;
@@ -92,9 +95,20 @@ export function Acciones({
       {estado === "por_aprobar" && (
         <div className={`${ui.alert}`} style={{ marginBottom: 14, background: "var(--warn-soft)", color: "var(--warn)", borderColor: "#f3d9a8" }}>
           <ShieldAlert />
-          {esAdmin
+          {clienteBloqueado
+            ? (esAdmin
+              ? <span>La empresa de esta cotización ya estaba registrada por otro vendedor con el mismo contacto.{" "}
+                  <a href={`/clientes/${clienteId}`} style={{ color: "inherit", fontWeight: 600, textDecoration: "underline" }}>Revisa el cliente</a> antes de aprobarla.
+                  Al aprobarla, ese cliente queda autorizado.</span>
+              : "Esta empresa ya está registrada. La cotización está esperando la autorización del Administrador.")
+            : esAdmin
             ? "Esta cotización supera el límite de su vendedor. Revísala y apruébala para que pueda enviarse al cliente."
             : "Esta cotización supera tu límite de venta y está esperando la aprobación de un administrador."}
+        </div>
+      )}
+      {estado === "borrador" && clienteBloqueado && !esAdmin && (
+        <div className={ui.alert} style={{ marginBottom: 14, background: "var(--warn-soft)", color: "var(--warn)", borderColor: "#f3d9a8" }}>
+          <ShieldAlert /> Esta empresa ya está registrada. Al emitirla quedará pendiente de autorización del Administrador.
         </div>
       )}
       {estado === "borrador" && superaLimite && limite !== null && (
