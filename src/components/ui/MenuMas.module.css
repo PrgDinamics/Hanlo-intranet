@@ -1,0 +1,48 @@
+.caja {
+  position: relative;
+  display: inline-block;
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 210px;
+  padding: 6px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+  display: flex;
+  flex-direction: column;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.item:hover:not(:disabled) {
+  background: var(--bg, #f4f5f7);
+}
+.item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.item svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.peligro {
+  color: var(--danger);
+}
