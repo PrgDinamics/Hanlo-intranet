@@ -37,8 +37,8 @@ export default async function ArticuloPage({ params }: PageProps<"/articulos/[id
     <>
       <PageHeader
         back={{ href: "/articulos", label: "Catálogo de artículos" }}
-        title={<>{art.descripcion}{esNuevo(art.created_at, art.revisado_at) && <> <Badge tono="info">Nuevo</Badge></>}{art.por_revisar && <> <Badge tono="warn">Por revisar</Badge></>}</>}
-        subtitle={<span className={ui.mono}>{art.codigo}</span>}
+        title={<>{art.descripcion}{esNuevo(art.created_at, art.revisado_at) && <> <Badge tono="info">Nuevo</Badge></>}{art.por_revisar && <> <Badge tono="warn">Por revisar</Badge></>}{art.importado && <> <Badge tono="brand">Importación</Badge></>}</>}
+        subtitle={<><span className={ui.mono}>{art.codigo}</span>{art.importado && <> · Llega del exterior: entrega aprox. {art.dias_entrega ?? 10} días hábiles</>}</>}
       />
       {art.por_revisar && <AprobarArticulo id={id} creador={creador?.nombre || creador?.email || null} editable={editable} />}
       <div className={d.layout}>
