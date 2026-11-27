@@ -45,6 +45,7 @@ export default async function CotizacionPage({ params }: PageProps<"/cotizacione
         limite={permisos.limite_venta}
         clienteBloqueado={bloqueado === true}
         clienteId={c.cliente_id}
+        nombreArchivo={`${c.codigo} ${c.cliente_nombre ?? ""}`}
         superaLimite={
           !puede(permisos, "aprobar") && permisos.limite_venta !== null &&
           (c.moneda === "USD" ? Number(c.total) * Number(c.tipo_cambio ?? 1) : Number(c.total)) > permisos.limite_venta
