@@ -10,7 +10,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todasLasFilas } from "@/lib/consultas";
-import { cpanelConfigurado, crearCarpeta, ErrorCpanel, guardarTexto, leer, listar, subirArchivo } from "@/lib/cpanel";
+import { cpanelConfigurado, crearCarpeta, ErrorCpanel, guardarTexto, leer, listar, sitioPublico, subirArchivo } from "@/lib/cpanel";
 import { esNuevo } from "@/lib/nuevos";
 
 const CARPETA = "public_html/datos";
@@ -74,14 +74,23 @@ export async function publicarCatalogo(): Promise<ResultadoCatalogoWeb> {
     const hay = await listar(CARPETA);
     if (!hay.some((f) => f.file === ".htaccess")) await guardarTexto(CARPETA, ".htaccess", HTACCESS);
 
-    const previo = hay.some((f) => f.file === ARCHIVO) ? await leer(CARPETA, ARCHIVO) : null;
-    if (previo && previo.trim()) {
+    // El catálogo pesa varios MB y el cPanel no deja leer por su API archivos de más de 1 MB:
+    // la cantidad anterior sale de catalogo.info.json y la copia se baja desde la web pública
+    if (hay.some((f) => f.file === ARCHIVO)) {
       let antes = 0;
-      try { antes = (JSON.parse(previo)?.articulos ?? []).length; } catch { antes = 0; }
+      if (hay.some((f) => f.file === INFO)) {
+        try { antes = Number(JSON.parse((await leer(CARPETA, INFO)) ?? "{}")?.articulos) || 0; } catch { antes = 0; }
+      }
       if (!catalogo.articulos.length && antes > 0) {
         return { ok: false, error: `El catálogo salió vacío y la web tiene ${antes} artículos: no se publicó para no vaciarla.` };
       }
-      await subirArchivo(CARPETA, RESPALDO, new Blob([previo], { type: "application/json" }));
+      try {
+        const r = await fetch(`${sitioPublico()}/datos/${ARCHIVO}?v=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(20000) });
+        const previo = r.ok ? await r.text() : "";
+        if (previo.trim().startsWith("{")) await subirArchivo(CARPETA, RESPALDO, new Blob([previo], { type: "application/json" }));
+      } catch {
+        // Sin copia: la publicación sigue (la copia es solo un respaldo)
+      }
     }
     await subirArchivo(CARPETA, ARCHIVO, new Blob([JSON.stringify(catalogo)], { type: "application/json" }));
     const info: InfoCatalogoWeb = { actualizado: catalogo.actualizado, articulos: catalogo.articulos.length, lineas: catalogo.lineas.length };
