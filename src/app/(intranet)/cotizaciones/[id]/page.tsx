@@ -125,7 +125,7 @@ export default async function CotizacionPage({ params }: PageProps<"/cotizacione
 
           {c.observaciones && (
             <div className={ui.card}>
-              <div className={ui.cardHead}><span className={ui.cardTitle}>Observaciones</span></div>
+              <div className={ui.cardHead}><span className={ui.cardTitle}>Observaciones <span className={ui.muted} style={{ fontWeight: 400 }}>· notas internas, no salen en el PDF</span></span></div>
               <div className={ui.cardBody} style={{ whiteSpace: "pre-line" }}>{c.observaciones}</div>
             </div>
           )}

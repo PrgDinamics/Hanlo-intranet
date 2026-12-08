@@ -18,10 +18,13 @@ export default async function ImprimirPage({ params }: PageProps<"/imprimir/coti
   const { supabase } = await getSesion();
   const { data: c } = await supabase.from("v_cotizaciones").select("*").eq("id", id).maybeSingle();
   if (!c) notFound();
-  const [{ data: emp }, { data: cli }, { data: items }] = await Promise.all([
+  const [{ data: emp }, { data: cli }, { data: items }, { data: agente }] = await Promise.all([
     supabase.from("empresas").select("*").eq("id", c.empresa_id).single(),
     supabase.from("clientes").select("*").eq("id", c.cliente_id).single(),
     supabase.from("cotizacion_items").select("*").eq("cotizacion_id", id).order("orden"),
+    c.agente_id
+      ? supabase.from("agentes").select("nombre, email, telefono").eq("id", c.agente_id).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
   const hayDescuento = (items ?? []).some((i) => Number(i.descuento_pct) > 0);
   // Fotos del catálogo para cada ítem
@@ -117,7 +120,6 @@ export default async function ImprimirPage({ params }: PageProps<"/imprimir/coti
 
         <div className={s.pie} data-bloque>
           <div className={s.obs}>
-            {c.observaciones && (<><h3>Observaciones</h3><p>{c.observaciones}</p></>)}
             <p className={s.pago}><strong>Forma de pago:</strong> {c.forma_pago_nombre ?? "A convenir"}</p>
             <p className={s.nota}>{c.precios_incluyen_igv ? "Los precios unitarios incluyen IGV." : "Precios unitarios sin IGV. El total incluye IGV."}</p>
           </div>
@@ -131,6 +133,15 @@ export default async function ImprimirPage({ params }: PageProps<"/imprimir/coti
         </div>
 
         {emp?.pie_cotizacion && <div className={s.condiciones} data-bloque>{emp.pie_cotizacion}</div>}
+
+        {/* Firma: solo con agente comercial (el nombre de la empresa ya va arriba) */}
+        {agente?.nombre && (
+          <footer className={s.firma} data-bloque>
+            <p>Atentamente,</p>
+            <p className={s.fuerte}>{agente.nombre}</p>
+            {(agente.telefono || agente.email) && <p>{[agente.telefono, agente.email].filter(Boolean).join(" · ")}</p>}
+          </footer>
+        )}
       </article>
     </div>
   );
