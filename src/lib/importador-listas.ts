@@ -594,6 +594,59 @@ export async function articulosExistentes(supabase: SupabaseClient, codigos: str
 }
 
 // ---------------------------------------------------------------------------
+// Artículos unidos por color (07/12/2026): los códigos que se unieron a otro artículo (articulo_alias)
+// se cargan en el artículo principal, con su color. Así la lista no vuelve a crear los colores sueltos.
+// ---------------------------------------------------------------------------
+const mayorDe = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
+const esUnico = (c: string) => ["ÚNICO", "UNICO", "S/C", ""].includes(c.trim().toUpperCase());
+
+async function resolverAlias(supabase: SupabaseClient, productos: ProductoLista[], fotos: Map<string, Foto>) {
+  const codigos = [...new Set(productos.map((p) => p.codigo))];
+  const alias = new Map<string, { destino: string; color: string | null }>();
+  for (let i = 0; i < codigos.length; i += 200) {
+    const { data, error } = await supabase.from("articulo_alias").select("codigo, color, articulo:articulos(codigo)").in("codigo", codigos.slice(i, i + 200));
+    // Sin la migración de unir colores la importación sigue como siempre
+    if (error) return { productos, unidos: 0 };
+    for (const a of (data ?? []) as unknown as { codigo: string; color: string | null; articulo: { codigo: string } | null }[]) {
+      if (a.articulo) alias.set(a.codigo.toUpperCase(), { destino: a.articulo.codigo.toUpperCase(), color: a.color });
+    }
+  }
+  if (!alias.size) return { productos, unidos: 0 };
+
+  const salida = new Map<string, ProductoLista>();
+  let unidos = 0;
+  // Primero los que no son alias de otro (así el principal conserva sus datos), luego los alias
+  const orden = [...productos].sort((a, b) => Number((alias.get(a.codigo)?.destino ?? a.codigo) !== a.codigo) - Number((alias.get(b.codigo)?.destino ?? b.codigo) !== b.codigo));
+  for (const p of orden) {
+    const al = alias.get(p.codigo);
+    const destino = al?.destino ?? p.codigo;
+    // El color del alias reemplaza al "ÚNICO" de la lista
+    const colores = new Map<string, number>();
+    for (const [c, s] of p.colores) {
+      const nombre = al?.color && esUnico(c) ? al.color : c;
+      colores.set(nombre, (colores.get(nombre) ?? 0) + s);
+    }
+    const previo = salida.get(destino);
+    if (!previo) {
+      salida.set(destino, { ...p, codigo: destino, codigoProveedor: destino === p.codigo ? p.codigoProveedor : destino, colores });
+    } else {
+      for (const [c, s] of colores) previo.colores.set(c, (previo.colores.get(c) ?? 0) + s);
+      // Precio más alto entre los colores (regla del cliente)
+      previo.muestra = mayorDe(previo.muestra, p.muestra);
+      previo.ciento = mayorDe(previo.ciento, p.ciento);
+      previo.millar = mayorDe(previo.millar, p.millar);
+      previo.detalle = previo.detalle ?? p.detalle;
+      previo.empaque = previo.empaque ?? p.empaque;
+    }
+    if (destino !== p.codigo) {
+      unidos++;
+      if (!fotos.has(destino) && fotos.has(p.codigo)) fotos.set(destino, fotos.get(p.codigo)!);
+    }
+  }
+  return { productos: [...salida.values()], unidos };
+}
+
+// ---------------------------------------------------------------------------
 // Importación
 // ---------------------------------------------------------------------------
 export async function importarLista(
@@ -606,8 +659,10 @@ export async function importarLista(
   // Si la lista trae precios con IGV, se guardan sin IGV (el IGV se suma en la cotización)
   const f = opciones.incluyeIgv ? 1 + (opciones.igvPct ?? 18) / 100 : 1;
   const sin = (n: number | null, dec: number) => (n === null ? null : Math.round((n / f) * 10 ** dec) / 10 ** dec);
-  const { productos, fotos } = lectura;
-  if (!productos.length) return { log: ["El archivo no tiene productos"] };
+  const { fotos } = lectura;
+  if (!lectura.productos.length) return { log: ["El archivo no tiene productos"] };
+  const { productos, unidos } = await resolverAlias(supabase, lectura.productos, fotos);
+  if (unidos) log.push(`${unidos} código(s) de colores se cargaron en su artículo unido`);
 
   // 1. Líneas
   const nombresLinea = [...new Set(productos.map((p) => p.linea))];
@@ -758,6 +813,12 @@ export async function importarLista(
   if (conEnlace) subidas += conEnlace;
   if (subidas) log.push(`${subidas} foto(s) nuevas`);
   if (errores.length) log.push(`No se pudieron subir ${errores.length} foto(s): ${errores.slice(0, 5).join(", ")}`);
+
+  // 7. Une los colores sueltos que hayan llegado como artículos aparte (misma regla que la migración del 07/12/2026)
+  const { data: union, error: eUnion } = await supabase.rpc("unir_colores", { p_aplicar: true });
+  if (!eUnion && Array.isArray(union) && union.length) {
+    log.push(`${union.length} producto(s) en varios colores se unieron en un solo artículo (con el precio más alto)`);
+  }
 
   return { log };
 }

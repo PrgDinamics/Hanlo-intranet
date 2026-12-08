@@ -720,8 +720,8 @@ export function Editor({
         <div className={ui.card}>
           <div className={ui.cardBody}>
             <label className={ui.field}>
-              <span className={ui.label}>Observaciones</span>
-              <textarea className={ui.input} value={cab.observaciones} placeholder="Condiciones especiales, garantía, etc."
+              <span className={ui.label}>Observaciones (notas internas, no salen en el PDF)</span>
+              <textarea className={ui.input} value={cab.observaciones} placeholder="Notas para el equipo: acuerdos con el cliente, recordatorios, etc."
                 onChange={(e) => setC("observaciones", e.target.value)} />
             </label>
           </div>
