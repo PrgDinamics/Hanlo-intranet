@@ -251,3 +251,13 @@ En un ítem libre aparece "Crear artículo". Abre un formulario con descripción
 * En la cotización, si hay importados, aparece un aviso junto a "Tiempo de entrega" (el vendedor lo escribe; no se llena solo).
 * La web recibe `importado` y `entrega_dias` por artículo en `catalogo.json`.
 * Requiere la migración `20261129000000_proveedores_importacion.sql`.
+
+## Unir artículos por color (07/12/2026)
+
+Pedido del cliente: el mismo producto en varios colores debe ser un solo artículo y el color se elige en la cotización.
+
+* La migración `20261208000000_unir_colores.sql` crea `unir_colores(p_aplicar)`. En el SQL Editor: `select * from unir_colores(false);` muestra la vista previa y `select * from unir_colores(true);` une.
+* Une solo los grupos seguros: mismo proveedor nacional, mismo nombre sin el color, y que la diferencia sea el color (el nombre lo dice o comparten el código base de Promos, como TMD-05 y TMD-05-H2VE). Si dos sueltos dicen el mismo color, son modelos distintos y no se unen. No toca a Global.
+* El artículo principal queda con el nombre sin color, el precio más alto del grupo en cada tramo y todos los colores con su stock. Los demás quedan inactivos (`unido_en`) y sus códigos van a `articulo_alias`.
+* Al importar una lista, los códigos unidos se cargan en el principal con su color, y al final se vuelve a correr la unión para los colores nuevos.
+* Las cotizaciones antiguas no se tocan.
