@@ -8,7 +8,7 @@ import { requirePermiso } from "@/lib/sesion";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { articulosExistentes, importarLista, leerListaProveedor, type AvisoLista, type LecturaLista, type ProductoLista } from "@/lib/importador-listas";
-import { DESDE_CIENTO_GLOBAL, DESDE_MILLAR_GLOBAL, PREFIJO_GLOBAL, diasDesde, validarDatosGlobal, type DatosGlobal } from "@/lib/global-xml";
+import { COMPRA_MINIMA_GLOBAL, DESDE_CIENTO_GLOBAL, DESDE_MILLAR_GLOBAL, PREFIJO_GLOBAL, diasDesde, validarDatosGlobal, type DatosGlobal } from "@/lib/global-xml";
 import { ejecutarImportacion, leerArchivo, previsualizar, validar, type ErrorFila, type ResumenHoja } from "@/lib/importador";
 
 /**
@@ -223,6 +223,7 @@ function lecturaDeGlobal(d: DatosGlobal): LecturaLista {
     fotosUrl: new Map(d.productos.filter((p) => p.foto).map((p) => [PREFIJO_GLOBAL + p.ref, p.foto!])),
     igv: "sin",
     conMinimo: true,
+    compraMinima: COMPRA_MINIMA_GLOBAL,
   };
 }
 

@@ -617,8 +617,10 @@ export function Editor({
                             </div>
                           )}
                           {prov && Number(prov.pedido_minimo) > 1 && q < Number(prov.pedido_minimo) && (
-                            <div className={s.stockMal}>
-                              Pedido mínimo de {prov.proveedor}: {num(Number(prov.pedido_minimo), 0)} unid. No vende menos.
+                            // Bajo el primer tramo: precio unitario de showroom (Global), con compra mínima en soles
+                            <div className={Number(prov.compra_minima) > 0 && q * precioPorCantidad(prov, q).precio < Number(prov.compra_minima) ? s.stockMal : s.meta}>
+                              Menos de {num(Number(prov.pedido_minimo), 0)} unid.: precio unitario de showroom (recojo en 8 a 10 días útiles).
+                              {Number(prov.compra_minima) > 0 && <> Compra mínima al proveedor: {money(Number(prov.compra_minima), prov.moneda)} sin IGV.</>}
                             </div>
                           )}
                           {stockDisp != null && repetido === undefined && (

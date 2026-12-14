@@ -14,6 +14,12 @@
 export const PREFIJO_GLOBAL = "GP";
 export const DESDE_CIENTO_GLOBAL = 100;
 export const DESDE_MILLAR_GLOBAL = 1000;
+/**
+ * Menos del primer tramo: Global vende con "Recogida en showroom (8 a 10 días útiles)" a un precio unitario
+ * 25% sobre el primer tramo (vaso Jado: 7.51 × 1.25 = 9.39), con una compra mínima de S/ 200 sin IGV.
+ */
+export const RECARGO_SHOWROOM = 0.25;
+export const COMPRA_MINIMA_GLOBAL = 200;
 /** Categorías de Global que no son una línea real de productos */
 const CATEGORIAS_SIN_LINEA = /^(NOVEDADES|OUTLET|MARCAS|SPAIN LINE|MADE IN EUROPE|LIMITED EDITION)\b/;
 const LIMITES = { productos: 20000, colores: 300, nombre: 200, detalle: 3000, empaque: 60, linea: 80, color: 40, foto: 500 };
@@ -183,9 +189,10 @@ function leerPrecios(xml: string) {
     const hasta = (q: number) => [...tramos].reverse().find(([desde]) => desde <= q)?.[1] ?? null;
     const c = hasta(DESDE_CIENTO_GLOBAL), m = hasta(DESDE_MILLAR_GLOBAL);
     porRef.set(ref, {
-      muestra: tramos[0][1],
+      // "Muestra" = precio de showroom para pocas unidades; queda también como tramo "desde 1"
+      muestra: tramos[0][0] > 1 ? Math.round(tramos[0][1] * (1 + RECARGO_SHOWROOM) * 100) / 100 : tramos[0][1],
       minimo: tramos[0][0],
-      tramos,
+      tramos: tramos[0][0] > 1 ? [[1, Math.round(tramos[0][1] * (1 + RECARGO_SHOWROOM) * 100) / 100], ...tramos] as [number, number][] : tramos,
       ciento: c === null ? null : Math.round(c * 100 * 100) / 100,
       millar: m === null ? null : Math.round(m * 1000 * 100) / 100,
     });

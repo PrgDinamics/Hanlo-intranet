@@ -46,6 +46,8 @@ export type LecturaLista = {
   igv: "incluido" | "sin" | null;
   /** La lista trae pedido mínimo por producto: se guarda (y se borra si ya no lo trae) */
   conMinimo?: boolean;
+  /** Compra mínima en soles sin IGV para pedidos bajo el primer tramo (Global: S/ 200) */
+  compraMinima?: number | null;
 };
 
 /** "LOS PRECIOS NO INCLUYEN IGV" → sin · "S/ 4.84 INCLUIDO IGV" → incluido */
@@ -732,7 +734,7 @@ export async function importarLista(
     desde_ciento: p.desdeCiento,
     desde_millar: p.desdeMillar,
     moneda: "PEN",
-    ...(lectura.conMinimo ? { pedido_minimo: p.minimo ?? null } : {}),
+    ...(lectura.conMinimo ? { pedido_minimo: p.minimo ?? null, compra_minima: lectura.compraMinima ?? null } : {}),
   }));
   const filasSoloStock = sinPrecio.map((p) => ({
     articulo_id: existentes.get(p.codigo)!.id,
