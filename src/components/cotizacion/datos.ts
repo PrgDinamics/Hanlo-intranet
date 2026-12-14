@@ -10,6 +10,10 @@ export type PrecioCat = {
   precio_venta: number;
   precio_ciento: number | null;
   precio_millar: number | null;
+  /** Pedido mínimo del proveedor (null = sin mínimo) */
+  pedido_minimo: number | null;
+  /** Precios por volumen (Global): precio unitario desde cierta cantidad */
+  tramos: { desde: number; precio: number }[];
   desde_ciento: number;
   desde_millar: number;
   stock: number | null;
@@ -77,7 +81,8 @@ async function todos<T>(pagina: (desde: number, hasta: number) => PromiseLike<{ 
 const SELECT_CATALOGO =
   "id, codigo, descripcion, detalle, unidad, foto_url, stock_ref, empaque, created_at, revisado_at, importado, dias_entrega, linea:lineas(nombre), " +
   "precios:articulo_proveedor(id, proveedor_id, precio_compra, precio_venta, precio_ciento, precio_millar, " +
-  "desde_ciento, desde_millar, stock, stock_al, moneda, preferido, proveedor:proveedores(razon_social), " +
+  "desde_ciento, desde_millar, pedido_minimo, stock, stock_al, moneda, preferido, proveedor:proveedores(razon_social), " +
+  "tramos:articulo_proveedor_tramo(desde, precio), " +
   "colores:articulo_proveedor_color(color, stock))";
 
 type ArtRaw = Omit<ArticuloCat, "linea" | "precios"> & {

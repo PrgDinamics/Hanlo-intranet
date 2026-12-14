@@ -616,6 +616,11 @@ export function Editor({
                               {it.color} ya está en el ítem {repetido + 1}: suma la cantidad allá o elige otro color.
                             </div>
                           )}
+                          {prov && Number(prov.pedido_minimo) > 1 && q < Number(prov.pedido_minimo) && (
+                            <div className={s.stockMal}>
+                              Pedido mínimo de {prov.proveedor}: {num(Number(prov.pedido_minimo), 0)} unid. No vende menos.
+                            </div>
+                          )}
                           {stockDisp != null && repetido === undefined && (
                             <div className={sinStock ? s.stockMal : s.stockOk}>
                               {sinStock ? "Stock insuficiente: " : "Stock: "}{num(Number(stockDisp), 0)}
@@ -674,7 +679,7 @@ export function Editor({
                                 Costo {num(maxItem.precio, 2)}{impItem > 0 ? ` + logo ${num(impItem, 2)}` : ""} ÷ {it.factor.toFixed(2)}
                                 {recargo > 0 ? ` +${num(recargo, 0)}%` : ""}
                               </> : <span style={{ color: "var(--danger)" }}>Elige un factor para calcular el precio</span>}
-                              <br />{TRAMO_LABEL[maxItem.tramo]}{art && art.precios.length > 1 ? " · más alto" : ""}
+                              <br />{maxItem.tramo === "volumen" && maxItem.desde ? `precio desde ${num(maxItem.desde, 0)} unid.` : TRAMO_LABEL[maxItem.tramo]}{art && art.precios.length > 1 ? " · más alto" : ""}
                             </div>
                           ) : bajo ? (
                             <button className={s.minFix} title="Usar el costo mínimo"
@@ -914,10 +919,18 @@ function Catalogo({
                       {p.preferido && <Star className={s.star} />}
                       <span className={s.tramos}>
                         {Number(p.precio_venta) > 0 && <strong>{money(precioCotizado({ precio: Number(p.precio_venta), moneda: p.moneda }), moneda)}</strong>}
-                        {Number(p.precio_ciento) > 0 && <em>ciento {money(precioCotizado({ precio: Number(p.precio_ciento) / 100, moneda: p.moneda }), moneda)}</em>}
-                        {Number(p.precio_millar) > 0 && <em>millar {money(precioCotizado({ precio: Number(p.precio_millar) / 1000, moneda: p.moneda }), moneda)}</em>}
+                        {(p.tramos ?? []).length > 0
+                          // Precios por volumen (Global): cada tramo con su cantidad
+                          ? [...p.tramos].sort((x, y) => x.desde - y.desde).slice(1).map((t) => (
+                              <em key={t.desde}>{num(t.desde, 0)}+ {money(precioCotizado({ precio: Number(t.precio), moneda: p.moneda }), moneda)}</em>
+                            ))
+                          : <>
+                              {Number(p.precio_ciento) > 0 && <em>ciento {money(precioCotizado({ precio: Number(p.precio_ciento) / 100, moneda: p.moneda }), moneda)}</em>}
+                              {Number(p.precio_millar) > 0 && <em>millar {money(precioCotizado({ precio: Number(p.precio_millar) / 1000, moneda: p.moneda }), moneda)}</em>}
+                            </>}
                       </span>
                       {p.stock != null && <small className={Number(p.stock) > 0 ? s.stockOk : s.stockMal}>stock {num(p.stock, 0)}</small>}
+                      {Number(p.pedido_minimo) > 1 && <small className={s.meta} title="El proveedor no vende menos de esta cantidad">mín. {num(Number(p.pedido_minimo), 0)} unid.</small>}
                     </button>
                   ))}
                   {a.precios.length === 0 && (

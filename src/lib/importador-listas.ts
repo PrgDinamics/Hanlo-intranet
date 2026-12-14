@@ -25,6 +25,10 @@ export type ProductoLista = {
   millar: number | null;
   desdeCiento: number;
   desdeMillar: number;
+  /** Pedido mínimo del proveedor (solo listas que lo traen, como Global) */
+  minimo?: number | null;
+  /** Precios por volumen: [desde, precio unitario] (solo listas que los traen, como Global) */
+  tramos?: [number, number][];
   colores: Map<string, number>;
 };
 
@@ -40,6 +44,8 @@ export type LecturaLista = {
   fotosUrl?: Map<string, string>;
   /** Lo que dice el propio archivo sobre el IGV de sus precios (null = no lo dice o es ambiguo) */
   igv: "incluido" | "sin" | null;
+  /** La lista trae pedido mínimo por producto: se guarda (y se borra si ya no lo trae) */
+  conMinimo?: boolean;
 };
 
 /** "LOS PRECIOS NO INCLUYEN IGV" → sin · "S/ 4.84 INCLUIDO IGV" → incluido */
@@ -726,6 +732,7 @@ export async function importarLista(
     desde_ciento: p.desdeCiento,
     desde_millar: p.desdeMillar,
     moneda: "PEN",
+    ...(lectura.conMinimo ? { pedido_minimo: p.minimo ?? null } : {}),
   }));
   const filasSoloStock = sinPrecio.map((p) => ({
     articulo_id: existentes.get(p.codigo)!.id,
@@ -748,6 +755,23 @@ export async function importarLista(
 
   // 4. Stock por color: se reemplaza por lo que trae la lista
   const ids = [...apIds.values()];
+
+  // 4b. Precios por volumen (Global): se reemplazan los tramos de cada producto
+  if (lectura.conMinimo) {
+    for (let i = 0; i < ids.length; i += 200) {
+      const { error } = await supabase.from("articulo_proveedor_tramo").delete().in("articulo_proveedor_id", ids.slice(i, i + 200));
+      if (error) throw new Error("Tramos de precio: " + error.message);
+    }
+    const filasTramo = conPrecio.flatMap((p) => {
+      const ap = apIds.get(existentes.get(p.codigo)!.id);
+      return ap ? (p.tramos ?? []).map(([desde, precio]) => ({ articulo_proveedor_id: ap, desde, precio: sin(precio, 4) ?? 0 })) : [];
+    });
+    for (let i = 0; i < filasTramo.length; i += 1000) {
+      const { error } = await supabase.from("articulo_proveedor_tramo").insert(filasTramo.slice(i, i + 1000));
+      if (error) throw new Error("Tramos de precio: " + error.message);
+    }
+    if (filasTramo.length) log.push(`${filasTramo.length} precio(s) por volumen (tramos de cantidad)`);
+  }
   for (let i = 0; i < ids.length; i += 200) {
     const { error } = await supabase.from("articulo_proveedor_color").delete().in("articulo_proveedor_id", ids.slice(i, i + 200));
     if (error) throw new Error("Colores: " + error.message);

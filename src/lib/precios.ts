@@ -10,20 +10,30 @@ export type PrecioVolumen = {
   precio_millar: number | null;
   desde_ciento: number | null;
   desde_millar: number | null;
+  /** Precios por volumen del proveedor (Global): precio unitario desde cierta cantidad */
+  tramos?: { desde: number; precio: number }[] | null;
 };
 
-export type Tramo = "muestra" | "ciento" | "millar";
+export type Tramo = "muestra" | "ciento" | "millar" | "volumen";
 
 export const TRAMO_LABEL: Record<Tramo, string> = {
   muestra: "precio muestra",
   ciento: "precio x ciento",
   millar: "precio x millar",
+  volumen: "precio por volumen",
 };
 
 const pos = (n: number | null | undefined) => (n != null && Number(n) > 0 ? Number(n) : null);
 
 /** Precio unitario del proveedor para una cantidad dada (en su moneda, sin margen) */
-export function precioPorCantidad(p: PrecioVolumen, cantidad: number): { precio: number; tramo: Tramo } {
+export function precioPorCantidad(p: PrecioVolumen, cantidad: number): { precio: number; tramo: Tramo; desde?: number } {
+  // Con tramos (mismo criterio que el trigger item_precio_minimo): el último que no supera la cantidad;
+  // bajo el pedido mínimo, el primero
+  const tramos = (p.tramos ?? []).filter((t) => Number(t.precio) > 0).sort((a, b) => a.desde - b.desde);
+  if (tramos.length) {
+    const t = [...tramos].reverse().find((x) => x.desde <= cantidad) ?? tramos[0];
+    return { precio: Number(t.precio), tramo: "volumen", desde: t.desde };
+  }
   const muestra = pos(p.precio_venta);
   const ciento = pos(p.precio_ciento);
   const millar = pos(p.precio_millar);
@@ -69,12 +79,12 @@ export function aCotizacion(precio: number, monedaOrigen: string, ctx: ContextoP
  * según el tramo de cantidad (muestra / ciento / millar). Devuelve el precio y quién lo da.
  */
 export function precioMaximo<T extends PrecioProveedor>(precios: T[], cantidad: number, ctx: ContextoPrecio) {
-  let mejor: { precio: number; tramo: Tramo; proveedor: T } | null = null;
+  let mejor: { precio: number; tramo: Tramo; desde?: number; proveedor: T } | null = null;
   for (const p of precios) {
-    const { precio, tramo } = precioPorCantidad(p, cantidad);
+    const { precio, tramo, desde } = precioPorCantidad(p, cantidad);
     if (!precio) continue;
     const v = aCotizacion(precio, p.moneda, ctx);
-    if (!mejor || v > mejor.precio) mejor = { precio: v, tramo, proveedor: p };
+    if (!mejor || v > mejor.precio) mejor = { precio: v, tramo, desde, proveedor: p };
   }
   return mejor;
 }

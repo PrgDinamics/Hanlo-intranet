@@ -178,7 +178,7 @@ export async function importarListaProveedor(
 
 // ---------------------------------------------------------------------------
 // Catálogo Global Promo Items (XML). El navegador arma un JSON con los 3 archivos y lo sube.
-// Los precios de Global incluyen IGV: se guardan sin IGV, como las demás listas.
+// Los precios de Global NO incluyen IGV (su web dice "Precios IGV no incluido"): se guardan tal cual.
 // ---------------------------------------------------------------------------
 async function leerGlobal(supabase: Awaited<ReturnType<typeof requirePermiso>>["supabase"], ruta: string) {
   if (!/^[\w-]+\.json$/.test(ruta)) throw new Error("Archivo no válido");
@@ -204,6 +204,8 @@ function lecturaDeGlobal(d: DatosGlobal): LecturaLista {
     millar: p.millar,
     desdeCiento: DESDE_CIENTO_GLOBAL,
     desdeMillar: DESDE_MILLAR_GLOBAL,
+    minimo: p.minimo,
+    tramos: p.tramos,
     colores: new Map(p.colores),
   }));
   const hojas = new Map<string, LecturaLista["hojas"][number]>();
@@ -219,7 +221,8 @@ function lecturaDeGlobal(d: DatosGlobal): LecturaLista {
     avisos: d.avisos.map((mensaje) => ({ hoja: "Global", fila: 0, mensaje })),
     fotos: new Map(),
     fotosUrl: new Map(d.productos.filter((p) => p.foto).map((p) => [PREFIJO_GLOBAL + p.ref, p.foto!])),
-    igv: "incluido",
+    igv: "sin",
+    conMinimo: true,
   };
 }
 
@@ -281,9 +284,9 @@ export async function importarGlobal(
     if (!d.productos.length) return { ok: false, error: "El catálogo no trae productos" };
     const silencioso = await createClient({ sinActividad: true });
     const { data: emp } = await supabase.from("empresas").select("igv_pct").eq("activo", true).order("created_at").limit(1).maybeSingle();
-    const r = await importarLista(silencioso, proveedorId, lecturaDeGlobal(d), { ceroSiNoEsta, incluyeIgv: true, igvPct: Number(emp?.igv_pct ?? 18) });
+    const r = await importarLista(silencioso, proveedorId, lecturaDeGlobal(d), { ceroSiNoEsta, incluyeIgv: false, igvPct: Number(emp?.igv_pct ?? 18) });
     if (d.fechaPrecios) r.log.push(`Precios de Global del ${d.fechaPrecios} (aéreo)`);
-    await supabase.from("proveedores").update({ precios_incluyen_igv: true }).eq("id", proveedorId);
+    await supabase.from("proveedores").update({ precios_incluyen_igv: false }).eq("id", proveedorId);
     const { data: prov } = await supabase.from("proveedores").select("razon_social").eq("id", proveedorId).maybeSingle();
     await supabase.rpc("registrar_importacion", { p_registro: `Catálogo Global (XML) · ${prov?.razon_social ?? "proveedor"}`, p_resumen: r.log });
     await supabase.storage.from("importaciones").remove([ruta]);

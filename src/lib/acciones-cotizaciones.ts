@@ -119,7 +119,7 @@ export async function guardarCotizacion(
   if (artIds.length) {
     const { data: precios, error: ePrecios } = await supabase
       .from("articulo_proveedor")
-      .select("articulo_id, proveedor_id, precio_venta, precio_ciento, precio_millar, desde_ciento, desde_millar, moneda")
+      .select("articulo_id, proveedor_id, precio_venta, precio_ciento, precio_millar, desde_ciento, desde_millar, moneda, tramos:articulo_proveedor_tramo(desde, precio)")
       .in("articulo_id", artIds);
     // Sin los precios no se puede revisar el mínimo: no se guarda (nunca se salta la validación)
     if (ePrecios) {

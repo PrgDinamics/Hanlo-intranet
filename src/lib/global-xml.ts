@@ -4,7 +4,7 @@
  *   globalcatalog2.xml  productos, categorías, foto y variantes (color y talla)   ← el que se usa
  *   globalcatalog.xml   lo mismo con las fotos en el servidor de Makito          (si llega, se ignora)
  *   globalstock.xml     stock por variante, con fecha de llegada si aún no está
- *   globalprices.xml    precios en soles por cantidad, aéreo y marítimo (con IGV)
+ *   globalprices.xml    precios en soles por cantidad, aéreo y marítimo (SIN IGV: así los muestra Global en su web)
  *
  * El navegador lee los XML (pesan unos 30 MB) y arma un JSON chico con solo lo que la intranet usa;
  * ese JSON es lo que se sube. El servidor lo vuelve a revisar con `validarDatosGlobal`.
@@ -27,12 +27,16 @@ export type ProductoGlobal = {
   empaque: string | null;
   linea: string;
   foto: string | null;
-  /** Precios unitarios en soles con IGV (aéreo). muestra = el del primer tramo que tenga precio */
+  /** Precios unitarios en soles sin IGV (aéreo). muestra = el del primer tramo que tenga precio */
   muestra: number | null;
   /** Precio por 100 unidades (tramo de 100 o el anterior con precio) */
   ciento: number | null;
   /** Precio por 1000 unidades (tramo de 1000 o el anterior con precio) */
   millar: number | null;
+  /** Pedido mínimo: la cantidad del primer tramo con precio (Global no vende menos) */
+  minimo: number | null;
+  /** Todos los tramos con precio: [desde, precio unitario sin IGV] */
+  tramos: [number, number][];
   /** [color, stock disponible ya] */
   colores: [string, number][];
 };
@@ -162,7 +166,7 @@ function leerStock(xml: string) {
   return out;
 }
 
-type Tramos = { muestra: number | null; ciento: number | null; millar: number | null };
+type Tramos = { muestra: number | null; ciento: number | null; millar: number | null; minimo: number | null; tramos: [number, number][] };
 function leerPrecios(xml: string) {
   const porRef = new Map<string, Tramos>();
   for (const p of bloques(xml, "product")) {
@@ -180,6 +184,8 @@ function leerPrecios(xml: string) {
     const c = hasta(DESDE_CIENTO_GLOBAL), m = hasta(DESDE_MILLAR_GLOBAL);
     porRef.set(ref, {
       muestra: tramos[0][1],
+      minimo: tramos[0][0],
+      tramos,
       ciento: c === null ? null : Math.round(c * 100 * 100) / 100,
       millar: m === null ? null : Math.round(m * 1000 * 100) / 100,
     });
@@ -225,7 +231,7 @@ export function armarDatosGlobal(xml: { catalogo: string; stock?: string | null;
     const t = precios.porRef.get(p.ref);
     productos.push({
       ref: p.ref, nombre: p.nombre, detalle: p.detalle, empaque: p.empaque, linea: p.linea, foto: p.foto,
-      muestra: t?.muestra ?? null, ciento: t?.ciento ?? null, millar: t?.millar ?? null,
+      muestra: t?.muestra ?? null, ciento: t?.ciento ?? null, millar: t?.millar ?? null, minimo: t?.minimo ?? null, tramos: t?.tramos ?? [],
       colores: [...colores].slice(0, LIMITES.colores),
     });
   }
@@ -269,6 +275,12 @@ export function validarDatosGlobal(raw: unknown): DatosGlobal {
       linea: (txt(x.linea, LIMITES.linea) ?? "GLOBAL PROMO ITEMS").toUpperCase(),
       foto: foto && /^https:\/\/[^\s"'<>]+$/.test(foto) ? foto : null,
       muestra: num(x.muestra, 1e6),
+      minimo: num(x.minimo, 1e6) === null ? null : Math.round(num(x.minimo, 1e6)!),
+      tramos: Array.isArray(x.tramos)
+        ? (x.tramos as unknown[]).slice(0, 40)
+            .filter((v): v is [number, number] => Array.isArray(v) && num(v[0], 1e7) !== null && num(v[1], 1e6) !== null)
+            .map(([d, pr]) => [Math.round(d), pr] as [number, number])
+        : [],
       ciento: num(x.ciento, 1e8),
       millar: num(x.millar, 1e9),
       colores,

@@ -23,6 +23,10 @@ export type PrecioRow = {
   precio_millar: number | null;
   desde_ciento: number;
   desde_millar: number;
+  /** Pedido mínimo del proveedor (lo trae el catálogo de Global) */
+  pedido_minimo?: number | null;
+  /** Precios por volumen (Global): precio unitario desde cierta cantidad */
+  tramos?: { desde: number; precio: number }[];
   stock: number | null;
   stock_al: string | null;
   colores?: { color: string; stock: number }[];
@@ -164,6 +168,14 @@ export function PreciosProveedor({
                     <td className={`${ui.num} ${ui.strong}`}>
                       {Number(r.precio_venta) > 0 ? money(r.precio_venta, r.moneda) : ""}
                       {m !== null && <div className={ui.muted} style={{ fontWeight: 400, fontSize: 12 }}>costo {money(r.precio_compra, r.moneda)}</div>}
+                      {Number(r.pedido_minimo) > 1 && <div className={ui.muted} style={{ fontWeight: 400, fontSize: 12 }}>mín. {num(Number(r.pedido_minimo), 0)} unid.</div>}
+                      {(r.tramos ?? []).length > 1 && (
+                        <div className={ui.muted} style={{ fontWeight: 400, fontSize: 12, lineHeight: 1.5 }}>
+                          {[...r.tramos!].sort((x, y) => x.desde - y.desde).map((tr) => (
+                            <div key={tr.desde}>{num(tr.desde, 0)}+ · {money(tr.precio, r.moneda)}</div>
+                          ))}
+                        </div>
+                      )}
                     </td>
                     <td className={ui.num}>
                       {Number(r.precio_ciento) > 0 && <>{money(r.precio_ciento, r.moneda)}<div className={ui.muted} style={{ fontSize: 12 }}>desde {r.desde_ciento}</div></>}
