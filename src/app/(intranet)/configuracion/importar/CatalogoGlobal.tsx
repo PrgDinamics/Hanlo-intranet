@@ -87,8 +87,9 @@ export function CatalogoGlobal({ proveedores, consulta }: { proveedores: ComboOp
       <p className={ui.muted}>
         Sube juntos los archivos XML que envía Global Promo Items: el catálogo (globalcatalog2.xml), el stock (globalstock.xml) y los
         precios (globalprices.xml). Se cargan con el código GP + la referencia de Global, la foto de Global, el stock disponible por color
-        y los precios aéreos: el primer tramo como muestra, el de 100 como ciento y el de 1000 como millar. Los precios de Global
-        incluyen IGV, así que se guardan sin IGV (÷ 1.18). Al volver a importar se actualizan precios y stock sin duplicar artículos.
+        y todos los precios aéreos por cantidad (500, 1000, 2000...). La cotización usa el del tramo que corresponde a la cantidad, y el
+        primer tramo es el pedido mínimo. Los precios de Global no incluyen IGV, así que se guardan tal cual. Al volver a importar se
+        actualizan precios y stock sin duplicar artículos.
       </p>
 
       <div className={s.listaTop}>
@@ -165,8 +166,8 @@ export function CatalogoGlobal({ proveedores, consulta }: { proveedores: ComboOp
             )}
             {ok.ejemplo && (
               <p className={ui.hint}>
-                Ejemplo: {ok.ejemplo.codigo} {ok.ejemplo.descripcion} · S/ {num(ok.ejemplo.precio, 2)} con IGV → costo
-                {" "}<strong>S/ {num(ok.ejemplo.precio / 1.18, 2)}</strong> sin IGV
+                Ejemplo: {ok.ejemplo.codigo} {ok.ejemplo.descripcion} · costo <strong>S/ {num(ok.ejemplo.precio, 2)}</strong> sin IGV
+                en su primer tramo
               </p>
             )}
           </div>

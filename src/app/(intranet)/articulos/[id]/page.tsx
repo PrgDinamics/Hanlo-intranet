@@ -17,7 +17,7 @@ export default async function ArticuloPage({ params }: PageProps<"/articulos/[id
   const editable = permisos.crea_articulo;
   const [{ data: art }, { data: precios }, { data: provs }, refs] = await Promise.all([
     supabase.from("articulos").select("*").eq("id", id).maybeSingle(),
-    supabase.from("articulo_proveedor").select("*, proveedor:proveedores(razon_social), colores:articulo_proveedor_color(color, stock)").eq("articulo_id", id)
+    supabase.from("articulo_proveedor").select("*, proveedor:proveedores(razon_social), colores:articulo_proveedor_color(color, stock), tramos:articulo_proveedor_tramo(desde, precio)").eq("articulo_id", id)
       .order("preferido", { ascending: false }).order("precio_venta"),
     supabase.from("proveedores").select("id, razon_social").eq("activo", true).order("razon_social"),
     cargarRefs("articulos"),
