@@ -88,7 +88,7 @@ export function CatalogoGlobal({ proveedores, consulta }: { proveedores: ComboOp
         Sube juntos los archivos XML que envía Global Promo Items: el catálogo (globalcatalog2.xml), el stock (globalstock.xml) y los
         precios (globalprices.xml). Se cargan con el código GP + la referencia de Global, la foto de Global, el stock disponible por color
         y todos los precios aéreos por cantidad (500, 1000, 2000...). La cotización usa el del tramo que corresponde a la cantidad, y el
-        primer tramo es el pedido mínimo. Los precios de Global no incluyen IGV, así que se guardan tal cual. Al volver a importar se
+        primer tramo es el pedido mínimo: debajo de él se usa el precio de showroom (primer tramo + 25%, compra mínima S/ 200). Los precios de Global no incluyen IGV, así que se guardan tal cual. Al volver a importar se
         actualizan precios y stock sin duplicar artículos.
       </p>
 
