@@ -331,7 +331,7 @@ function leerHojaTienda(
 // ---------------------------------------------------------------------------
 type ColsPromos = {
   codigo: number; articulo?: number; imagen?: number; color?: number; stock: number;
-  millar?: number; ciento?: number; muestra?: number; descripcion?: number; presentacion?: number;
+  millar?: number; ciento?: number; muestra?: number; descripcion?: number; presentacion?: number; cantidad?: number;
 };
 type EncPromos = { fila: number; cols: ColsPromos; desdeCiento: number; desdeMillar: number };
 
@@ -350,6 +350,11 @@ function detectarPromos(ws: ExcelJS.Worksheet): EncPromos | null {
       else if (k.includes("stock")) c.stock ??= col;
       else if (k.startsWith("descripcion")) c.descripcion ??= col;
       else if (k.startsWith("presentacion")) c.presentacion ??= col;
+      // Precio unitario para pocas unidades: "Muestra", "Precio unitario", "P U" (PROMOPRIME, 14/12/2026)
+      else if (k.startsWith("muestra") || /\bunitario\b|^p u\b/.test(k)) c.muestra ??= col;
+      // Hojas de oferta: "Precio" (un solo precio por volumen) y "Cantidad" (stock)
+      else if (k === "precio") { c.ciento ??= col; c.millar ??= col; }
+      else if (k.startsWith("cantidad")) c.cantidad ??= col;
       else if (/a partir de|de \d+ a \d+/.test(k) && nums.length) {
         const min = nums[0];
         if (min >= 200) { c.millar ??= col; desdeMillar = min; }
@@ -357,6 +362,7 @@ function detectarPromos(ws: ExcelJS.Worksheet): EncPromos | null {
         else c.muestra ??= col;
       }
     });
+    if (!c.stock && c.cantidad) c.stock = c.cantidad;
     // Hojas principales: CÓDIGO + ARTÍCULO + COLOR. "REMATES" y "Ofertas": solo ARTÍCULO (con el código adelante)
     if ((c.codigo || c.articulo) && c.stock && (c.millar || c.ciento || c.muestra) && (c.codigo ? c.articulo : true)) {
       if (!c.codigo) c.codigo = c.articulo;
@@ -369,8 +375,8 @@ function detectarPromos(ws: ExcelJS.Worksheet): EncPromos | null {
 /** "CP-66 ESPEJO PORTATIL NAIM" → { codigo: "CP-66", nombre: "ESPEJO PORTATIL NAIM" } */
 function partirCodigo(raw: string) {
   const m = /^([A-Z]{1,6}\s*-?\s*\d+[A-Z0-9]*)\s+(.+)$/i.exec(raw.trim());
-  if (!m) return { codigo: normalizarCodigo(raw), nombre: raw.trim() };
-  return { codigo: normalizarCodigo(m[1]), nombre: m[2].trim() };
+  if (!m) return { codigo: normalizarCodigo(raw), nombre: raw.trim(), partido: false };
+  return { codigo: normalizarCodigo(m[1]), nombre: m[2].trim(), partido: true };
 }
 
 function leerHojaPromos(
@@ -398,8 +404,15 @@ function leerHojaPromos(
     const color = t(row, cols.color).toUpperCase();
     const stockTxt = t(row, cols.stock);
 
+    // Encabezado repetido en medio de la hoja (PROMOPRIME repite "Artículo | Código | ..." en cada sección)
+    if (rawCod && claveEnc(rawCod) === "codigo") { actual = null; continue; }
+
     if (rawCod) {
-      const { codigo: base, nombre } = partirCodigo(rawCod);
+      const partes = partirCodigo(rawCod);
+      const base = partes.codigo;
+      // Si la columna CÓDIGO trae solo el código ("TDO-10"), el nombre está en ARTÍCULO ("Tomatodo IV")
+      const art = cols.articulo && cols.articulo !== cols.codigo ? t(row, cols.articulo) : "";
+      const nombre = !partes.partido && art ? art : partes.nombre;
       // Mismo código base con otro nombre ("CP-65 TRAVEL KIT SPRAY" y "... SPRAY B"): se distingue
       let codigo = base;
       const previo = porCodigo.get(codigo);
@@ -706,7 +719,9 @@ export async function importarLista(
     // Textos que quedaron mal de una importación anterior ("[object Object]") se reemplazan
     const roto = (t: string | null | undefined) => !t || t.includes("[object Object]");
     if (!a.linea_id) cambios.linea_id = lineas.get(p.linea.toUpperCase()) ?? null;
-    if (a.descripcion !== undefined && roto(a.descripcion) && p.descripcion && !roto(p.descripcion)) cambios.descripcion = p.descripcion;
+    // También si quedó con el código como nombre (lista PROMOPRIME antes del 15/12/2026)
+    const nombreEsCodigo = !!a.descripcion && a.descripcion.trim().toUpperCase() === p.codigo && p.descripcion.toUpperCase() !== p.codigo;
+    if (a.descripcion !== undefined && (roto(a.descripcion) || nombreEsCodigo) && p.descripcion && !roto(p.descripcion)) cambios.descripcion = p.descripcion;
     if (roto(a.detalle) && p.detalle && !roto(p.detalle)) cambios.detalle = p.detalle;
     if (roto(a.empaque) && p.empaque && !roto(p.empaque)) cambios.empaque = p.empaque;
     if (Object.keys(cambios).length) {

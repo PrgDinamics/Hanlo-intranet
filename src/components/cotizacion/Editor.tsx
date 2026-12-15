@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertCircle, AlignLeft, FileCheck2, History, UserPlus, PackagePlus, Plus, Save, Search, Star, Trash2, Truck,
+  AlertCircle, AlignLeft, FileCheck2, MessageSquareText, History, UserPlus, PackagePlus, Plus, Save, Search, Star, Trash2, Truck,
 } from "lucide-react";
 import { Combobox } from "@/components/ui/Combobox";
 import { Modal } from "@/components/ui/Modal";
@@ -29,7 +29,7 @@ import { FotoZoom } from "@/components/ui/FotoZoom";
 import ui from "@/components/ui/ui.module.css";
 import s from "./editor.module.css";
 
-export type ItemState = ItemInput & { key: string; verDetalle?: boolean };
+export type ItemState = ItemInput & { key: string; verDetalle?: boolean; verComentario?: boolean };
 
 /**
  * Número de un input type="number" sin ceros a la izquierda: con el valor en 0, escribir 5 dejaba "05"
@@ -161,6 +161,7 @@ export function Editor({
         color: "",
         factor: max ? factorInicial : null,
         impresion_colores: 0,
+        comentario: "",
       },
     ]);
   };
@@ -171,7 +172,7 @@ export function Editor({
       {
         key: nuevaKey(), articulo_id: null, proveedor_id: null, descripcion: "", detalle: "", unidad: "Unidad",
         cantidad: 1, precio_costo: 0, precio_unitario: 0, descuento_pct: 0, color: "", factor: null,
-        impresion_colores: 0,
+        impresion_colores: 0, comentario: "",
       },
     ]);
 
@@ -335,8 +336,8 @@ export function Editor({
       const r = await guardarCotizacion(
         cab,
         items.map((it) => {
-          const { key, verDetalle, ...i } = it;
-          void key; void verDetalle;
+          const { key, verDetalle, verComentario, ...i } = it;
+          void key; void verDetalle; void verComentario;
           return i;
         }),
         emitir,
@@ -549,10 +550,20 @@ export function Editor({
                               onClick={() => setI(it.key, { verDetalle: !it.verDetalle })}>
                               <AlignLeft />
                             </button>
+                            <button className={`${ui.btn} ${ui.ghost} ${ui.icon} ${it.comentario ? s.on : ""}`} title="Comentario para el cliente (sale en el PDF)"
+                              onClick={() => setI(it.key, { verComentario: !(it.verComentario || it.comentario) })}>
+                              <MessageSquareText />
+                            </button>
                           </div>
                           {it.verDetalle && (
                             <textarea className={`${ui.input} ${s.detalle}`} value={it.detalle} placeholder="Detalle que se imprime debajo"
                               onChange={(e) => setI(it.key, { detalle: e.target.value })} />
+                          )}
+                          {(it.verComentario || it.comentario) && (
+                            <input className={`${ui.input} ${s.cellInput} ${s.comentario}`} value={it.comentario} maxLength={500}
+                              placeholder="Comentario para el cliente, sale en el PDF (ej. entrega en 2 partes)"
+                              autoFocus={it.verComentario && !it.comentario}
+                              onChange={(e) => setI(it.key, { comentario: e.target.value })} />
                           )}
                           <div className={s.provRow}>
                             {art && art.precios.length > 0 ? (
@@ -621,6 +632,12 @@ export function Editor({
                             <div className={Number(prov.compra_minima) > 0 && q * precioPorCantidad(prov, q).precio < Number(prov.compra_minima) ? s.stockMal : s.meta}>
                               Menos de {num(Number(prov.pedido_minimo), 0)} unid.: precio unitario de showroom (recojo en 8 a 10 días útiles).
                               {Number(prov.compra_minima) > 0 && <> Compra mínima al proveedor: {money(Number(prov.compra_minima), prov.moneda)} sin IGV.</>}
+                            </div>
+                          )}
+                          {maxItem?.sinUnitario && (
+                            // La lista del proveedor no trae precio unitario (muestra): se está cotizando con el de volumen
+                            <div className={s.stockMal}>
+                              Sin precio unitario en la lista de {maxItem.proveedor.proveedor}: se usa el {TRAMO_LABEL[maxItem.tramo]}. Confirma el precio con el proveedor.
                             </div>
                           )}
                           {stockDisp != null && repetido === undefined && (
@@ -725,7 +742,13 @@ export function Editor({
         </div>
 
         <div className={ui.card}>
-          <div className={ui.cardBody}>
+          <div className={`${ui.cardBody} ${s.notas}`}>
+            <label className={ui.field}>
+              <span className={ui.label}>Comentarios para el cliente (salen en el PDF, debajo de los totales)</span>
+              <textarea className={ui.input} value={cab.comentarios} maxLength={2000}
+                placeholder="Ej. Cotización por paquete con 5 entregas. Los precios son por el total de la cotización, no por ítem."
+                onChange={(e) => setC("comentarios", e.target.value)} />
+            </label>
             <label className={ui.field}>
               <span className={ui.label}>Observaciones (notas internas, no salen en el PDF)</span>
               <textarea className={ui.input} value={cab.observaciones} placeholder="Notas para el equipo: acuerdos con el cliente, recordatorios, etc."

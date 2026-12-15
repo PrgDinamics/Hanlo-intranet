@@ -35,6 +35,8 @@ export type CabeceraInput = {
   tiempo_entrega: string;
   precios_incluyen_igv: boolean;
   observaciones: string;
+  /** Comentario general para el cliente: sale en el PDF debajo de los totales */
+  comentarios: string;
 };
 
 export type ItemInput = {
@@ -52,11 +54,13 @@ export type ItemInput = {
   factor: number | null;
   /** Colores o impresiones del logo por producto (impresiones = cantidad × colores) */
   impresion_colores: number;
+  /** Comentario del ítem para el cliente: sale en el PDF debajo de la descripción */
+  comentario: string;
 };
 
 /** Fila sin nada escrito: sin descripción, artículo ni detalle, precio 0 y cantidad 1 (o vacía) */
 function filaVacia(i: ItemInput) {
-  return !i.descripcion.trim() && !i.articulo_id && !(i.detalle ?? "").trim() && !Number(i.impresion_colores)
+  return !i.descripcion.trim() && !i.articulo_id && !(i.detalle ?? "").trim() && !(i.comentario ?? "").trim() && !Number(i.impresion_colores)
     && !Number(i.precio_unitario) && (!Number(i.cantidad) || Number(i.cantidad) === 1);
 }
 
@@ -77,8 +81,10 @@ export async function guardarCotizacion(
   const limpios = items.filter((i) => !filaVacia(i))
     .map((i) => ({ ...i, precio_unitario: Math.round(Number(i.precio_unitario) * 100) / 100 }));
   if (!limpios.length) return { ok: false, error: "Agrega al menos un ítem" };
+  if ((cab.comentarios ?? "").length > 2000) return { ok: false, error: "Los comentarios para el cliente no pueden pasar de 2000 caracteres" };
   for (const [n, i] of limpios.entries()) {
     if (!i.descripcion.trim()) return { ok: false, error: `Ítem ${n + 1}: falta la descripción` };
+    if ((i.comentario ?? "").length > 500) return { ok: false, error: `Ítem ${n + 1}: el comentario no puede pasar de 500 caracteres` };
     if (!(i.cantidad > 0)) return { ok: false, error: `Ítem ${n + 1}: la cantidad debe ser mayor a 0` };
     if (i.cantidad > 10_000_000) return { ok: false, error: `Ítem ${n + 1}: la cantidad es demasiado grande` };
     if (i.precio_unitario > 100_000_000) return { ok: false, error: `Ítem ${n + 1}: el precio es demasiado grande` };
