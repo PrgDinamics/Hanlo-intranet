@@ -46,6 +46,7 @@ export default async function NuevaPage({ searchParams }: PageProps<"/cotizacion
           tiempo_entrega: "",
           precios_incluyen_igv: false,
           observaciones: "",
+          comentarios: "",
         }}
       />
     </>

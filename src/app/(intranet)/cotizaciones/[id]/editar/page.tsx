@@ -52,6 +52,7 @@ export default async function EditarPage({ params }: PageProps<"/cotizaciones/[i
           tiempo_entrega: c.tiempo_entrega ?? "",
           precios_incluyen_igv: c.precios_incluyen_igv,
           observaciones: c.observaciones ?? "",
+          comentarios: c.comentarios ?? "",
         }}
         itemsIniciales={(items ?? []).map((i) => ({
           articulo_id: i.articulo_id,
@@ -69,6 +70,7 @@ export default async function EditarPage({ params }: PageProps<"/cotizaciones/[i
           color: i.color ?? "",
           factor: i.factor === null || Number(i.descuento_pct) ? null : Number(i.factor),
           impresion_colores: Number(i.impresion_colores ?? 0),
+          comentario: i.comentario ?? "",
         }))}
       />
     </>

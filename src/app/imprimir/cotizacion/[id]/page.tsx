@@ -107,6 +107,7 @@ export default async function ImprimirPage({ params }: PageProps<"/imprimir/coti
                   <div className={s.fuerte}>{i.descripcion}</div>
                   {i.color && <div className={s.det}>Color: {i.color}</div>}
                   {i.detalle && <div className={s.det}>{i.detalle}</div>}
+                  {i.comentario && <div className={s.comentarioItem}>{i.comentario}</div>}
                 </td>
                 <td>{i.unidad}</td>
                 <td className={s.n}>{num(i.cantidad)}</td>
@@ -131,6 +132,14 @@ export default async function ImprimirPage({ params }: PageProps<"/imprimir/coti
             </tbody>
           </table>
         </div>
+
+        {/* Comentarios para el cliente (las observaciones son internas y no salen) */}
+        {c.comentarios && (
+          <div className={s.comentarios} data-bloque>
+            <strong>Comentarios</strong>
+            <p>{c.comentarios}</p>
+          </div>
+        )}
 
         {emp?.pie_cotizacion && <div className={s.condiciones} data-bloque>{emp.pie_cotizacion}</div>}
 

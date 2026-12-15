@@ -99,6 +99,7 @@ export default async function CotizacionPage({ params }: PageProps<"/cotizacione
                         <div className={ui.strong}>{i.descripcion}</div>
                         {i.color && <div className={s.det}>Color: {i.color}</div>}
                   {i.detalle && <div className={s.det}>{i.detalle}</div>}
+                  {i.comentario && <div className={s.det} style={{ fontStyle: "italic" }}>Comentario: {i.comentario}</div>}
                       </td>
                       <td className={ui.muted}>{i.proveedor?.razon_social}</td>
                       <td>{i.unidad}</td>
@@ -122,6 +123,13 @@ export default async function CotizacionPage({ params }: PageProps<"/cotizacione
               </dl>
             </div>
           </div>
+
+          {c.comentarios && (
+            <div className={ui.card}>
+              <div className={ui.cardHead}><span className={ui.cardTitle}>Comentarios para el cliente <span className={ui.muted} style={{ fontWeight: 400 }}>· salen en el PDF</span></span></div>
+              <div className={ui.cardBody} style={{ whiteSpace: "pre-line" }}>{c.comentarios}</div>
+            </div>
+          )}
 
           {c.observaciones && (
             <div className={ui.card}>

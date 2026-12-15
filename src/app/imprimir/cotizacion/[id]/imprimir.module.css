@@ -210,6 +210,32 @@
   font-weight: 700;
   font-size: 11pt;
 }
+.comentarioItem {
+  margin-top: 2px;
+  font-size: 8.5pt;
+  font-style: italic;
+  color: #334155;
+  white-space: pre-line;
+}
+.comentarios {
+  margin-top: 14px;
+  padding: 8px 12px;
+  border-left: 3px solid #94a3b8;
+  font-size: 9pt;
+  break-inside: avoid;
+}
+.comentarios strong {
+  display: block;
+  font-size: 8pt;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475569;
+  margin-bottom: 2px;
+}
+.comentarios p {
+  margin: 0;
+  white-space: pre-line;
+}
 .condiciones {
   margin-top: 18px;
   padding: 10px 12px;
