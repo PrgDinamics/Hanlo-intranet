@@ -7,7 +7,8 @@
  * Se usa en el navegador y en el servidor: solo funciones puras.
  */
 export const COSTO_IMPRESION_DEFECTO = 0.5;
-export const MAX_COLORES = 20;
+/** Sin tope práctico (pedido 16/12/2026: antes 20). Solo evita números absurdos; la base guarda hasta 32767 */
+export const MAX_COLORES = 9999;
 
 /** Impresiones totales del ítem: 2,000 und × 1 color → 2,000 */
 export function totalImpresiones(cantidad: number | null | undefined, colores: number | null | undefined) {
