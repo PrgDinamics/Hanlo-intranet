@@ -118,6 +118,7 @@ export default async function CotizacionPage({ params }: PageProps<"/cotizacione
               )}
               <dl>
                 <dt>Subtotal</dt><dd>{money(c.subtotal, c.moneda)}</dd>
+                {Number(c.movilidad) > 0 && <><dt>Movilidad</dt><dd>{money(Number(c.total) - Number(c.subtotal) - Number(c.igv), c.moneda)}</dd></>}
                 <dt>IGV ({num(c.igv_pct, 0)}%)</dt><dd>{money(c.igv, c.moneda)}</dd>
                 <dt className={s.total}>Total</dt><dd className={s.total}>{money(c.total, c.moneda)}</dd>
               </dl>

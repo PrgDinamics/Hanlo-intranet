@@ -127,6 +127,8 @@ export default async function ImprimirPage({ params }: PageProps<"/imprimir/coti
           <table className={s.totales}>
             <tbody>
               <tr><td>Subtotal</td><td>{money(c.subtotal, c.moneda)}</td></tr>
+              {/* Movilidad sin IGV (el IGV de la movilidad va en la fila IGV) */}
+              {Number(c.movilidad) > 0 && <tr><td>Movilidad</td><td>{money(Number(c.total) - Number(c.subtotal) - Number(c.igv), c.moneda)}</td></tr>}
               <tr><td>IGV {num(c.igv_pct, 0)}%</td><td>{money(c.igv, c.moneda)}</td></tr>
               <tr className={s.total}><td>Total (inc. IGV)</td><td>{money(c.total, c.moneda)}</td></tr>
             </tbody>

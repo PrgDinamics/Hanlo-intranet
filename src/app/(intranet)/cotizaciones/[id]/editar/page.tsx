@@ -53,6 +53,7 @@ export default async function EditarPage({ params }: PageProps<"/cotizaciones/[i
           precios_incluyen_igv: c.precios_incluyen_igv,
           observaciones: c.observaciones ?? "",
           comentarios: c.comentarios ?? "",
+          movilidad: Number(c.movilidad ?? 0),
         }}
         itemsIniciales={(items ?? []).map((i) => ({
           articulo_id: i.articulo_id,
