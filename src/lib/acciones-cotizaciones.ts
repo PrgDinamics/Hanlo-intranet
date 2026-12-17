@@ -37,6 +37,8 @@ export type CabeceraInput = {
   observaciones: string;
   /** Comentario general para el cliente: sale en el PDF debajo de los totales */
   comentarios: string;
+  /** Movilidad de toda la cotización (un solo monto, aparte de los productos; paga IGV). 0 = sin movilidad */
+  movilidad: number;
 };
 
 export type ItemInput = {
@@ -81,6 +83,9 @@ export async function guardarCotizacion(
   const limpios = items.filter((i) => !filaVacia(i))
     .map((i) => ({ ...i, precio_unitario: Math.round(Number(i.precio_unitario) * 100) / 100 }));
   if (!limpios.length) return { ok: false, error: "Agrega al menos un ítem" };
+  const mov = Number(cab.movilidad) || 0;
+  if (mov < 0 || mov > 100_000_000) return { ok: false, error: "Movilidad inválida" };
+  cab = { ...cab, movilidad: Math.round(mov * 100) / 100 };
   if ((cab.comentarios ?? "").length > 2000) return { ok: false, error: "Los comentarios para el cliente no pueden pasar de 2000 caracteres" };
   for (const [n, i] of limpios.entries()) {
     if (!i.descripcion.trim()) return { ok: false, error: `Ítem ${n + 1}: falta la descripción` };

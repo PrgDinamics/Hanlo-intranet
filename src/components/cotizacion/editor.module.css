@@ -20,6 +20,18 @@
   font-variant-numeric: tabular-nums;
   color: var(--text-2);
 }
+.movilidad {
+  align-items: center;
+  gap: 12px;
+}
+.movilidad input {
+  width: 116px;
+  height: 32px;
+  padding: 4px 8px;
+}
+.chipTodos {
+  font-weight: 600;
+}
 .tTotal {
   color: var(--text);
   font-size: 19px;

@@ -43,6 +43,17 @@ function numeroDe(e: React.ChangeEvent<HTMLInputElement>) {
 /** Al entrar al campo se selecciona el número, así lo que se escribe lo reemplaza */
 const seleccionar = (e: React.FocusEvent<HTMLInputElement>) => e.currentTarget.select();
 
+const PREFIJO_COLORES = "Colores disponibles:";
+/** "NEGRO" → "Negro"; "AZUL MARINO" → "Azul marino" */
+const nombreColor = (c: string) => { const t = c.trim().toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+/** Pone (o reemplaza) la línea "Colores disponibles: ..." en el comentario del ítem, con los colores que tienen stock */
+function conColores(comentario: string, colores: { color: string; stock: number }[]) {
+  const lista = colores.filter((c) => Number(c.stock) > 0).map((c) => nombreColor(c.color)).join(", ");
+  // El comentario es de una línea: "Colores disponibles: Negro, Azul. <lo que ya tenía>"
+  const resto = (comentario ?? "").replace(/Colores disponibles:[^.]*\.?\s*/g, "").trim();
+  return `${PREFIJO_COLORES} ${lista}.${resto ? ` ${resto}` : ""}`.slice(0, 500);
+}
+
 let seq = 0;
 const nuevaKey = () => `i${Date.now()}${seq++}`;
 
@@ -67,6 +78,9 @@ export function Editor({
   const [nuevoCliente, setNuevoCliente] = useState(false);
   // Stock insuficiente al emitir: la cotización ya quedó guardada como borrador
   const [stockAviso, setStockAviso] = useState<{ id: string; faltantes: Faltante[] } | null>(null);
+  // Emitir sin movilidad: se pide confirmar (no todas las cotizaciones llevan)
+  const [pedirMovilidad, setPedirMovilidad] = useState(false);
+  const movilidadRef = useRef<HTMLInputElement>(null);
   const [ultimos, setUltimos] = useState<Record<string, UltimoPrecio>>({});
   const [clienteRep, setClienteRep] = useState(false);
 
@@ -283,9 +297,14 @@ export function Editor({
   // Totales (misma fórmula que recalcular_cotizacion en la BD)
   const importe = (i: ItemInput) => round(i.cantidad * i.precio_unitario, 2);
   const suma = items.reduce((a, i) => a + importe(i), 0);
+  // Movilidad: un monto para toda la cotización, se escribe como los precios y paga IGV
+  const movilidad = Math.max(0, Number(cab.movilidad) || 0);
   const subtotal = cab.precios_incluyen_igv ? round(suma / (1 + igvPct / 100), 2) : round(suma, 2);
-  const igv = cab.precios_incluyen_igv ? round(suma - subtotal, 2) : round(subtotal * (igvPct / 100), 2);
-  const total = round(subtotal + igv, 2);
+  const movSinIgv = cab.precios_incluyen_igv ? round(movilidad / (1 + igvPct / 100), 2) : round(movilidad, 2);
+  const igv = cab.precios_incluyen_igv
+    ? round(suma + movilidad - subtotal - movSinIgv, 2)
+    : round((subtotal + movSinIgv) * (igvPct / 100), 2);
+  const total = round(subtotal + movSinIgv + igv, 2);
   const costoTotal = items.reduce((a, i) => a + i.cantidad * i.precio_costo, 0);
   const totalSoles = moneda === "USD" ? total * (tc || 0) : total;
   const superaLimite = datos.limite !== null && totalSoles > datos.limite;
@@ -306,7 +325,7 @@ export function Editor({
     return minimo > 0 && it.precio_unitario < minimo - 0.00005 ? { precio: aCentimoArriba(minimo), conFactor: !!max, que } : null;
   };
 
-  const guardar = (emitir: boolean) => {
+  const guardar = (emitir: boolean, sinMovilidadOk = false) => {
     setIntentado(true);
     setError(null);
     const sinFactor = items.findIndex((it) => !it.factor && !!maxDe(artPorId.get(it.articulo_id ?? ""), it.cantidad || 1));
@@ -327,6 +346,10 @@ export function Editor({
       const max = bajoMaximo(items[n])!;
       setError(`Ítem ${n + 1}: el precio no puede ser menor al costo (${max.que}: ${money(max.precio, moneda)}). Sube el precio${max.conFactor ? " o elige un factor" : ""}.`);
       window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (emitir && !sinMovilidadOk && !(Number(cab.movilidad) > 0)) {
+      setPedirMovilidad(true);
       return;
     }
     if (enviando.current) return;
@@ -610,6 +633,14 @@ export function Editor({
                           </div>
                           {colores.length > 0 && !it.color && (
                             <div className={s.chipsColor}>
+                              {colores.filter((c) => Number(c.stock) > 0).length > 1 && (
+                                // Todos los colores: queda sin color y el PDF lista los colores con stock como comentario
+                                <button type="button" className={`${s.chipColor} ${s.chipTodos}`}
+                                  title="Cotizar sin elegir color: en el PDF salen los colores disponibles"
+                                  onClick={() => setI(it.key, { comentario: conColores(it.comentario, colores) })}>
+                                  Todos los colores
+                                </button>
+                              )}
                               {colores.filter((c) => Number(c.stock) > 0).slice(0, 8).map((c) => {
                                 const fila = colorEnFila.get(c.color);
                                 return (
@@ -761,6 +792,14 @@ export function Editor({
       <aside className={s.side}>
         <div className={`${ui.card} ${s.totales}`}>
           <div className={s.tRow}><span>Subtotal</span><span>{money(subtotal, moneda)}</span></div>
+          <label className={`${s.tRow} ${s.movilidad}`}>
+            <span>Movilidad</span>
+            <input ref={movilidadRef} className={`${ui.input} ${s.right}`} type="number" min="0" step="0.01" inputMode="decimal"
+              onWheel={(e) => e.currentTarget.blur()} onFocus={seleccionar}
+              value={cab.movilidad || ""} placeholder="0.00"
+              title={cab.precios_incluyen_igv ? "Monto con IGV, para toda la cotización" : "Monto sin IGV, para toda la cotización"}
+              onChange={(e) => setC("movilidad", Math.max(0, numeroDe(e)))} />
+          </label>
           <div className={s.tRow}><span>IGV ({num(igvPct, 0)}%)</span><span>{money(igv, moneda)}</span></div>
           <div className={`${s.tRow} ${s.tTotal}`}><span>Total</span><span>{money(total, moneda)}</span></div>
           {costoTotal > 0 && (
@@ -792,6 +831,18 @@ export function Editor({
           <p className={ui.hint}>El costo y el margen son internos y no se imprimen.</p>
         </div>
       </aside>
+
+      <Modal open={pedirMovilidad} onClose={() => setPedirMovilidad(false)} title="¿Emitir sin movilidad?" width={440}
+        footer={<>
+          <button className={ui.btn} onClick={() => { setPedirMovilidad(false); setTimeout(() => movilidadRef.current?.focus(), 50); }}>
+            Agregar movilidad
+          </button>
+          <button className={`${ui.btn} ${ui.primary}`} disabled={pending} onClick={() => { setPedirMovilidad(false); guardar(true, true); }}>
+            Emitir sin movilidad
+          </button>
+        </>}>
+        <p>Esta cotización no tiene movilidad. Si lleva envío, agrégala en los totales antes de emitir.</p>
+      </Modal>
 
       <AvisoStock
         faltantes={stockAviso?.faltantes ?? null}
