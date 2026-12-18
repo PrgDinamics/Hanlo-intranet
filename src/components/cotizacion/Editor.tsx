@@ -24,7 +24,7 @@ import {
 } from "@/lib/precios";
 import { UNIDADES } from "@/lib/modulos";
 import { COSTO_IMPRESION_DEFECTO, MAX_COLORES, impresionPorUnidad } from "@/lib/impresion";
-import type { ArticuloCat, DatosEditor, PrecioCat } from "./datos";
+import type { ArticuloCat, DatosEditor, OrdenCatalogo, PrecioCat } from "./datos";
 import { FotoZoom } from "@/components/ui/FotoZoom";
 import ui from "@/components/ui/ui.module.css";
 import s from "./editor.module.css";
@@ -80,7 +80,6 @@ export function Editor({
   const [stockAviso, setStockAviso] = useState<{ id: string; faltantes: Faltante[] } | null>(null);
   // Emitir sin movilidad: se pide confirmar (no todas las cotizaciones llevan)
   const [pedirMovilidad, setPedirMovilidad] = useState(false);
-  const movilidadRef = useRef<HTMLInputElement>(null);
   const [ultimos, setUltimos] = useState<Record<string, UltimoPrecio>>({});
   const [clienteRep, setClienteRep] = useState(false);
 
@@ -154,6 +153,12 @@ export function Editor({
   const costoImpresion = Number(empresa?.costo_impresion ?? COSTO_IMPRESION_DEFECTO);
   const impDe = (it: Pick<ItemInput, "impresion_colores">, c: ContextoPrecio = ctx) =>
     impresionPorUnidad(it.impresion_colores, costoImpresion, c.moneda, c.tipoCambio);
+  /** Movilidad del ítem por unidad: el monto del ítem repartido entre sus unidades (va antes del factor) */
+  const movDe = (it: Pick<ItemInput, "movilidad" | "cantidad">) =>
+    Number(it.movilidad) > 0 && it.cantidad > 0 ? round(Number(it.movilidad) / it.cantidad, 4) : 0;
+  /** Lo que se suma al costo por unidad antes del factor: impresión del logo + movilidad (misma fórmula que el servidor) */
+  const extraDe = (it: Pick<ItemInput, "impresion_colores" | "movilidad" | "cantidad">, c: ContextoPrecio = ctx) =>
+    round(impDe(it, c) + movDe(it), 4);
 
   const agregar = (a: ArticuloCat, p?: PrecioCat) => {
     setAgregadosCat((l) => (l.some((x) => x.id === a.id) ? l.map((x) => (x.id === a.id ? a : x)) : [...l, a]));
@@ -176,6 +181,7 @@ export function Editor({
         factor: max ? factorInicial : null,
         impresion_colores: 0,
         comentario: "",
+        movilidad: 0,
       },
     ]);
   };
@@ -186,7 +192,7 @@ export function Editor({
       {
         key: nuevaKey(), articulo_id: null, proveedor_id: null, descripcion: "", detalle: "", unidad: "Unidad",
         cantidad: 1, precio_costo: 0, precio_unitario: 0, descuento_pct: 0, color: "", factor: null,
-        impresion_colores: 0, comentario: "",
+        impresion_colores: 0, comentario: "", movilidad: 0,
       },
     ]);
 
@@ -216,11 +222,11 @@ export function Editor({
     artNuevo?: ArticuloCat,
   ): ItemState => {
     const n = { ...it, ...cambios };
-    const imp = impDe(n, c);
+    const imp = extraDe(n, c);
     const art = artNuevo ?? artPorId.get(n.articulo_id ?? "");
     if (!art) {
       // Ítem libre: el precio es manual; solo se ajusta el costo con la impresión nueva
-      const antes = impDe(it, c);
+      const antes = extraDe(it, c);
       return { ...n, precio_costo: round(Math.max(0, n.precio_costo - antes + imp), 4) };
     }
     const max = maxDe(art, n.cantidad || 1, c);
@@ -231,7 +237,7 @@ export function Editor({
     const { minimo } = minimoVenta(art.precios, n.cantidad || 1, c, imp);
     const precio = n.factor && max ? ventaDe(base, n.factor, formaId, c) : Math.max(n.precio_unitario, aCentimoArriba(minimo));
     // Sin proveedor elegido: se mantiene el costo escrito y solo se ajusta la impresión
-    const costo = prov ? round(costoDe(prov, n.cantidad || 1, c) + imp, 4) : round(Math.max(0, n.precio_costo - impDe(it, c) + imp), 4);
+    const costo = prov ? round(costoDe(prov, n.cantidad || 1, c) + imp, 4) : round(Math.max(0, n.precio_costo - extraDe(it, c) + imp), 4);
     return { ...n, precio_unitario: precio, precio_costo: costo };
   };
 
@@ -259,6 +265,9 @@ export function Editor({
 
   const cambiarCantidad = (it: ItemState, cantidad: number) =>
     setItems((list) => list.map((i) => (i.key === it.key ? repreciar(i, { cantidad }) : i)));
+
+  const cambiarMovilidad = (it: ItemState, movilidad: number) =>
+    setItems((list) => list.map((i) => (i.key === it.key ? repreciar(i, { movilidad: Math.max(0, movilidad) }) : i)));
 
   const cambiarColores = (it: ItemState, colores: number) => {
     const v = Math.min(MAX_COLORES, Math.max(0, Math.round(Number(colores) || 0)));
@@ -297,14 +306,10 @@ export function Editor({
   // Totales (misma fórmula que recalcular_cotizacion en la BD)
   const importe = (i: ItemInput) => round(i.cantidad * i.precio_unitario, 2);
   const suma = items.reduce((a, i) => a + importe(i), 0);
-  // Movilidad: un monto para toda la cotización, se escribe como los precios y paga IGV
-  const movilidad = Math.max(0, Number(cab.movilidad) || 0);
+  // La movilidad va por ítem, dentro de su precio (columna Movilidad)
   const subtotal = cab.precios_incluyen_igv ? round(suma / (1 + igvPct / 100), 2) : round(suma, 2);
-  const movSinIgv = cab.precios_incluyen_igv ? round(movilidad / (1 + igvPct / 100), 2) : round(movilidad, 2);
-  const igv = cab.precios_incluyen_igv
-    ? round(suma + movilidad - subtotal - movSinIgv, 2)
-    : round((subtotal + movSinIgv) * (igvPct / 100), 2);
-  const total = round(subtotal + movSinIgv + igv, 2);
+  const igv = cab.precios_incluyen_igv ? round(suma - subtotal, 2) : round(subtotal * (igvPct / 100), 2);
+  const total = round(subtotal + igv, 2);
   const costoTotal = items.reduce((a, i) => a + i.cantidad * i.precio_costo, 0);
   const totalSoles = moneda === "USD" ? total * (tc || 0) : total;
   const superaLimite = datos.limite !== null && totalSoles > datos.limite;
@@ -320,8 +325,8 @@ export function Editor({
     const art = artPorId.get(it.articulo_id ?? "");
     if (!art) return null;
     // Misma fórmula que el servidor y la base: proveedor más alto + impresión (+ IGV si los precios lo incluyen)
-    const { minimo, max, impresion } = minimoVenta(art.precios, it.cantidad || 1, ctx, impDe(it));
-    const que = max && impresion ? "proveedor más alto e impresión" : max ? "proveedor más alto" : "impresión del logo";
+    const { minimo, max, impresion } = minimoVenta(art.precios, it.cantidad || 1, ctx, extraDe(it));
+    const que = max && impresion ? "proveedor más alto, impresión y movilidad" : max ? "proveedor más alto" : "impresión y movilidad";
     return minimo > 0 && it.precio_unitario < minimo - 0.00005 ? { precio: aCentimoArriba(minimo), conFactor: !!max, que } : null;
   };
 
@@ -348,7 +353,7 @@ export function Editor({
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-    if (emitir && !sinMovilidadOk && !(Number(cab.movilidad) > 0)) {
+    if (emitir && !sinMovilidadOk && !items.some((i) => Number(i.movilidad) > 0)) {
       setPedirMovilidad(true);
       return;
     }
@@ -357,7 +362,8 @@ export function Editor({
     start(async () => {
       try {
       const r = await guardarCotizacion(
-        cab,
+        // La movilidad de toda la cotización ya no se usa: va por ítem
+        { ...cab, movilidad_costo: 0, movilidad_factor: null },
         items.map((it) => {
           const { key, verDetalle, verComentario, ...i } = it;
           void key; void verDetalle; void verComentario;
@@ -521,6 +527,7 @@ export function Editor({
                     <th className={ui.num} style={{ width: 96 }}>Cant.</th>
                     <th className={ui.num} style={{ width: 132 }}>Factor · P. unit. {SIMBOLO[moneda]}</th>
                     <th className={s.thImp} style={{ width: 118 }} title="Colores del logo en cada producto. Impresiones = cantidad × colores">Impresión logo</th>
+                    <th className={ui.num} style={{ width: 112 }} title="Costo del envío de este ítem: se reparte entre sus unidades y se vende con el factor">Movilidad</th>
                     <th className={ui.num} style={{ width: 104 }}>Importe</th>
                     <th style={{ width: 44 }}></th>
                   </tr>
@@ -534,6 +541,7 @@ export function Editor({
                     const q = it.cantidad || 1;
                     const maxItem = maxDe(art, q);
                     const impItem = impDe(it);
+                    const movItem = movDe(it);
                     const bajo = bajoMaximo(it);
                     const precioProv = (p: PrecioCat) => aCotizacion(precioPorCantidad(p, q).precio, p.moneda, ctx);
                     const opciones = art ? [...art.precios].sort((x, y) => precioProv(y) - precioProv(x)) : [];
@@ -717,7 +725,7 @@ export function Editor({
                             <input className={`${ui.input} ${s.cellInput} ${s.right} ${s.precioFijo}`} type="text" readOnly tabIndex={-1}
                               value={it.factor ? num(it.precio_unitario, 2) : "—"} title="El precio sale del costo del proveedor y el factor" />
                           ) : (
-                            <input className={`${ui.input} ${s.cellInput} ${s.right}`} type="number" onWheel={(e) => e.currentTarget.blur()} min={art ? aCentimoArriba(minimoVenta(art.precios, q, ctx, impItem).minimo) : 0} step="0.01"
+                            <input className={`${ui.input} ${s.cellInput} ${s.right}`} type="number" onWheel={(e) => e.currentTarget.blur()} min={art ? aCentimoArriba(minimoVenta(art.precios, q, ctx, round(impItem + movItem, 4)).minimo) : 0} step="0.01"
                               value={it.precio_unitario}
                               style={bajo ? { borderColor: "var(--danger)" } : undefined}
                               onFocus={seleccionar} onChange={(e) => setI(it.key, { precio_unitario: numeroDe(e) })}
@@ -726,7 +734,7 @@ export function Editor({
                           {maxItem ? (
                             <div className={s.maxTag}>
                               {it.factor ? <>
-                                Costo {num(maxItem.precio, 2)}{impItem > 0 ? ` + logo ${num(impItem, 2)}` : ""} ÷ {it.factor.toFixed(2)}
+                                Costo {num(maxItem.precio, 2)}{impItem > 0 ? ` + logo ${num(impItem, 2)}` : ""}{movItem > 0 ? ` + mov. ${num(movItem, 2)}` : ""} ÷ {it.factor.toFixed(2)}
                                 {recargo > 0 ? ` +${num(recargo, 0)}%` : ""}
                               </> : <span style={{ color: "var(--danger)" }}>Elige un factor para calcular el precio</span>}
                               <br />{maxItem.tramo === "volumen" && maxItem.desde ? `precio desde ${num(maxItem.desde, 0)} unid.` : TRAMO_LABEL[maxItem.tramo]}{art && art.precios.length > 1 ? " · más alto" : ""}
@@ -753,6 +761,14 @@ export function Editor({
                             +{money(costoImpresion, "PEN")} por impresión
                             {it.impresion_colores > 1 && <><br /><strong>+{money(impItem, moneda)}</strong> por unidad</>}
                           </div>
+                        </td>
+                        <td>
+                          {/* Movilidad del ítem: costo total del envío, se reparte entre las unidades antes del factor */}
+                          <input className={`${ui.input} ${s.cellInput} ${s.right}`} type="number" min="0" step="0.01" inputMode="decimal"
+                            onWheel={(e) => e.currentTarget.blur()} onFocus={seleccionar} placeholder="0.00"
+                            value={it.movilidad || ""} aria-label="Costo de movilidad del ítem"
+                            onChange={(e) => cambiarMovilidad(it, numeroDe(e))} />
+                          {movItem > 0 && <div className={s.impInfo}>+{money(movItem, moneda)} por unidad</div>}
                         </td>
                         <td className={`${ui.num} ${ui.strong}`}>
                           {num(importe(it))}
@@ -792,14 +808,6 @@ export function Editor({
       <aside className={s.side}>
         <div className={`${ui.card} ${s.totales}`}>
           <div className={s.tRow}><span>Subtotal</span><span>{money(subtotal, moneda)}</span></div>
-          <label className={`${s.tRow} ${s.movilidad}`}>
-            <span>Movilidad</span>
-            <input ref={movilidadRef} className={`${ui.input} ${s.right}`} type="number" min="0" step="0.01" inputMode="decimal"
-              onWheel={(e) => e.currentTarget.blur()} onFocus={seleccionar}
-              value={cab.movilidad || ""} placeholder="0.00"
-              title={cab.precios_incluyen_igv ? "Monto con IGV, para toda la cotización" : "Monto sin IGV, para toda la cotización"}
-              onChange={(e) => setC("movilidad", Math.max(0, numeroDe(e)))} />
-          </label>
           <div className={s.tRow}><span>IGV ({num(igvPct, 0)}%)</span><span>{money(igv, moneda)}</span></div>
           <div className={`${s.tRow} ${s.tTotal}`}><span>Total</span><span>{money(total, moneda)}</span></div>
           {costoTotal > 0 && (
@@ -834,14 +842,14 @@ export function Editor({
 
       <Modal open={pedirMovilidad} onClose={() => setPedirMovilidad(false)} title="¿Emitir sin movilidad?" width={440}
         footer={<>
-          <button className={ui.btn} onClick={() => { setPedirMovilidad(false); setTimeout(() => movilidadRef.current?.focus(), 50); }}>
+          <button className={ui.btn} onClick={() => setPedirMovilidad(false)}>
             Agregar movilidad
           </button>
           <button className={`${ui.btn} ${ui.primary}`} disabled={pending} onClick={() => { setPedirMovilidad(false); guardar(true, true); }}>
             Emitir sin movilidad
           </button>
         </>}>
-        <p>Esta cotización no tiene movilidad. Si lleva envío, agrégala en los totales antes de emitir.</p>
+        <p>Ningún ítem tiene movilidad. Si llevan envío, escribe su costo en la columna Movilidad de cada ítem antes de emitir.</p>
       </Modal>
 
       <AvisoStock
@@ -920,19 +928,20 @@ function Catalogo({
   const [agregados, setAgregados] = useState(0);
   const [lista, setLista] = useState<ArticuloCat[]>([]);
   const [buscando, setBuscando] = useState(false);
+  const [orden, setOrden] = useState<OrdenCatalogo>("nombre");
   // Búsqueda en el servidor (espera 250 ms después de la última tecla)
   useEffect(() => {
     if (!open) return;
     let vivo = true;
     const t = setTimeout(() => {
       setBuscando(true);
-      buscarCatalogo(q)
+      buscarCatalogo(q, orden)
         .then((r) => { if (vivo) setLista(r); })
         .catch(() => { if (vivo) setLista([]); })
         .finally(() => { if (vivo) setBuscando(false); });
     }, q ? 250 : 0);
     return () => { vivo = false; clearTimeout(t); };
-  }, [q, open]);
+  }, [q, orden, open]);
 
   const add = (a: ArticuloCat, p?: PrecioCat) => {
     onAgregar(a, p);
@@ -957,6 +966,16 @@ function Catalogo({
       <div className={ui.search} style={{ maxWidth: "none", marginBottom: 14 }}>
         <Search />
         <input className={ui.input} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por código, descripción o línea..." />
+      </div>
+      {/* Orden como en tiendas: el precio es el unitario más alto entre proveedores */}
+      <div className={s.orden} role="tablist" aria-label="Ordenar">
+        <span className={ui.muted}>Ordenar:</span>
+        {([["nombre", "Nombre A a Z"], ["precio_asc", "Menor precio"], ["precio_desc", "Mayor precio"]] as const).map(([v, txt]) => (
+          <button key={v} type="button" role="tab" aria-selected={orden === v}
+            className={`${s.ordenBtn} ${orden === v ? s.ordenOn : ""}`} onClick={() => setOrden(v)}>
+            {txt}
+          </button>
+        ))}
       </div>
       {lista.length === 0 ? (
         buscando ? <Empty>Buscando...</Empty> : <Empty>No se encontraron artículos</Empty>

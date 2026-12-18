@@ -37,8 +37,11 @@ export type CabeceraInput = {
   observaciones: string;
   /** Comentario general para el cliente: sale en el PDF debajo de los totales */
   comentarios: string;
-  /** Movilidad de toda la cotización (un solo monto, aparte de los productos; paga IGV). 0 = sin movilidad */
+  /** Movilidad de toda la cotización: venta (la calcula el servidor con costo ÷ factor). 0 = sin movilidad */
   movilidad: number;
+  /** Costo de la movilidad (interno) y factor con que se vende, como la impresión */
+  movilidad_costo: number;
+  movilidad_factor: number | null;
 };
 
 export type ItemInput = {
@@ -58,11 +61,13 @@ export type ItemInput = {
   impresion_colores: number;
   /** Comentario del ítem para el cliente: sale en el PDF debajo de la descripción */
   comentario: string;
+  /** Movilidad del ítem: costo total del envío de este ítem; se reparte entre sus unidades y va antes del factor */
+  movilidad: number;
 };
 
 /** Fila sin nada escrito: sin descripción, artículo ni detalle, precio 0 y cantidad 1 (o vacía) */
 function filaVacia(i: ItemInput) {
-  return !i.descripcion.trim() && !i.articulo_id && !(i.detalle ?? "").trim() && !(i.comentario ?? "").trim() && !Number(i.impresion_colores)
+  return !i.descripcion.trim() && !i.articulo_id && !(i.detalle ?? "").trim() && !(i.comentario ?? "").trim() && !Number(i.impresion_colores) && !Number(i.movilidad)
     && !Number(i.precio_unitario) && (!Number(i.cantidad) || Number(i.cantidad) === 1);
 }
 
@@ -83,12 +88,16 @@ export async function guardarCotizacion(
   const limpios = items.filter((i) => !filaVacia(i))
     .map((i) => ({ ...i, precio_unitario: Math.round(Number(i.precio_unitario) * 100) / 100 }));
   if (!limpios.length) return { ok: false, error: "Agrega al menos un ítem" };
-  const mov = Number(cab.movilidad) || 0;
-  if (mov < 0 || mov > 100_000_000) return { ok: false, error: "Movilidad inválida" };
-  cab = { ...cab, movilidad: Math.round(mov * 100) / 100 };
+  const movCosto = Math.round((Number(cab.movilidad_costo) || 0) * 100) / 100;
+  if (movCosto < 0 || movCosto > 100_000_000) return { ok: false, error: "Movilidad inválida" };
+  const movFactor = movCosto > 0 ? Number(cab.movilidad_factor) : null;
+  if (movFactor !== null && !(movFactor > 0 && movFactor <= 1)) return { ok: false, error: "Movilidad: elige un factor" };
+  cab = { ...cab, movilidad_costo: movCosto, movilidad_factor: movFactor };
   if ((cab.comentarios ?? "").length > 2000) return { ok: false, error: "Los comentarios para el cliente no pueden pasar de 2000 caracteres" };
   for (const [n, i] of limpios.entries()) {
     if (!i.descripcion.trim()) return { ok: false, error: `Ítem ${n + 1}: falta la descripción` };
+    const mv = Number(i.movilidad ?? 0);
+    if (!(mv >= 0) || mv > 100_000_000) return { ok: false, error: `Ítem ${n + 1}: movilidad inválida` };
     if ((i.comentario ?? "").length > 500) return { ok: false, error: `Ítem ${n + 1}: el comentario no puede pasar de 500 caracteres` };
     if (!(i.cantidad > 0)) return { ok: false, error: `Ítem ${n + 1}: la cantidad debe ser mayor a 0` };
     if (i.cantidad > 10_000_000) return { ok: false, error: `Ítem ${n + 1}: la cantidad es demasiado grande` };
@@ -122,7 +131,11 @@ export async function guardarCotizacion(
   // T.C. fijo de la empresa (estándar 3.40): toda cotización que se guarda toma el vigente
   const tc = Number(emp.tipo_cambio);
   const recargo = Number(forma?.recargo_pct ?? 0);
-  cab = { ...cab, tipo_cambio: tc };
+  // Movilidad con margen: venta = costo ÷ factor + recargo de la forma de pago (+ IGV si los precios lo incluyen)
+  const movVenta = cab.movilidad_costo > 0 && cab.movilidad_factor
+    ? ventaConFactor(cab.movilidad_costo, cab.movilidad_factor, recargo, { incluyeIgv: cab.precios_incluyen_igv, igvPct: Number(emp.igv_pct ?? 18) })
+    : 0;
+  cab = { ...cab, tipo_cambio: tc, movilidad: movVenta };
 
   // Regla del cliente: el precio de venta nunca baja del costo más alto entre sus proveedores (según cantidad).
   // Con factor (costo ÷ 0.75, etc.) siempre queda por encima; esto protege contra precios escritos a mano.
@@ -146,7 +159,9 @@ export async function guardarCotizacion(
     for (const [n, i] of limpios.entries()) {
       if (!i.articulo_id) continue;
       // La impresión del logo también es costo: el mínimo es proveedor más alto + impresión por unidad
-      const imp = impresionPorUnidad(i.impresion_colores, Number(emp?.costo_impresion ?? 0), cab.moneda, tc);
+      // y la movilidad del ítem repartida entre sus unidades: los dos van antes del factor
+      const movU = Number(i.movilidad) > 0 && i.cantidad > 0 ? Math.round((Number(i.movilidad) / i.cantidad) * 10000) / 10000 : 0;
+      const imp = Math.round((impresionPorUnidad(i.impresion_colores, Number(emp?.costo_impresion ?? 0), cab.moneda, tc) + movU) * 10000) / 10000;
       const { minimo, max } = minimoVenta((precios ?? []).filter((p) => p.articulo_id === i.articulo_id), i.cantidad, ctx, imp);
       // Con precios de proveedor el precio sale del factor: no se acepta un precio sin factor
       if (max && !i.factor) return { ok: false, error: `Ítem ${n + 1}: elige un factor para calcular el precio` };
@@ -157,7 +172,7 @@ export async function guardarCotizacion(
         i.precio_unitario = ventaConFactor(Math.round(((costo?.precio ?? 0) + imp) * 10000) / 10000, i.factor, recargo, ctx);
       }
       if (minimo > 0 && i.precio_unitario < minimo - 0.00005) {
-        const que = max && imp ? "proveedor más alto e impresión" : max ? "proveedor más alto" : "impresión del logo";
+        const que = max && imp ? "proveedor más alto, impresión y movilidad" : max ? "proveedor más alto" : "impresión y movilidad";
         return {
           ok: false,
           error: `Ítem ${n + 1}: para ${i.cantidad} unidades el precio no puede ser menor al costo (${que}: ${minimo}). Sube el precio${max ? " o elige un factor" : ""}.`,
@@ -169,6 +184,7 @@ export async function guardarCotizacion(
   // El descuento por ítem ya no se usa: siempre 0
   const filas = limpios.map((i) => ({
     ...i, descuento_pct: 0,
+    movilidad: Math.round((Number(i.movilidad) || 0) * 100) / 100,
     impresion_colores: Number(i.impresion_colores) || 0,
   }));
   const { data: id, error } = await supabase.rpc("guardar_cotizacion", { p_cab: cab, p_items: filas });

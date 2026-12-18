@@ -124,11 +124,18 @@ async function articulosPorId(supabase: Cliente, ids: string[]) {
  * Cada palabra debe aparecer en el código o en la descripción ("taza blanca" encuentra "Taza cerámica blanca").
  * Antes se mandaba el catálogo completo al navegador; con miles de artículos abrir el editor tardaba 10 s o más.
  */
-export async function buscarEnCatalogo(q: string): Promise<ArticuloCat[]> {
+/** Orden del catálogo al agregar artículos: por nombre, o por precio (articulos.precio_ref, como en tiendas) */
+export type OrdenCatalogo = "nombre" | "precio_asc" | "precio_desc";
+
+export async function buscarEnCatalogo(q: string, orden: OrdenCatalogo = "nombre"): Promise<ArticuloCat[]> {
   const { supabase } = await getSesion();
   let query = supabase.from("articulos").select(SELECT_CATALOGO).eq("activo", true);
   const palabras = q.trim().replace(/[%,()*\\]/g, " ").split(/\s+/).filter(Boolean).slice(0, 6);
   for (const w of palabras) query = query.or(`codigo.ilike.%${w}%,descripcion.ilike.%${w}%`);
+  if (orden !== "nombre") {
+    // Sin precio al final, en cualquiera de los dos sentidos
+    query = query.order("precio_ref", { ascending: orden === "precio_asc", nullsFirst: false });
+  }
   const { data } = await query.order("descripcion").limit(60);
   return ((data ?? []) as unknown as ArtRaw[]).map(aCatalogo);
 }
