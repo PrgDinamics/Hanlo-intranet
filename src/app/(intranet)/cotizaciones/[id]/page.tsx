@@ -28,7 +28,11 @@ export default async function CotizacionPage({ params }: PageProps<"/cotizacione
   const costo = (items ?? []).reduce((a, i) => a + Number(i.cantidad) * Number(i.precio_costo), 0);
   // Cotizaciones antiguas con descuento: la columna solo aparece si algún ítem lo tiene
   const hayDescuento = (items ?? []).some((i) => Number(i.descuento_pct));
-  const margen = costo > 0 ? ((Number(c.subtotal) - costo) / costo) * 100 : null;
+  // Movilidad: su costo es interno y su venta sin IGV cuenta para el margen
+  const movCosto = Number(c.movilidad_costo ?? 0);
+  const movVentaSinIgv = Number(c.movilidad) > 0 ? Number(c.total) - Number(c.subtotal) - Number(c.igv) : 0;
+  const costoTot = costo + movCosto;
+  const margen = costoTot > 0 ? ((Number(c.subtotal) + movVentaSinIgv - costoTot) / costoTot) * 100 : null;
 
   return (
     <>
@@ -114,7 +118,7 @@ export default async function CotizacionPage({ params }: PageProps<"/cotizacione
             </div>
             <div className={s.totales}>
               {margen !== null && (
-                <span className={s.margen}>Costo {money(costo, c.moneda)} · margen {num(margen, 1)}% (interno)</span>
+                <span className={s.margen}>Costo {money(costoTot, c.moneda)} · margen {num(margen, 1)}% (interno)</span>
               )}
               <dl>
                 <dt>Subtotal</dt><dd>{money(c.subtotal, c.moneda)}</dd>

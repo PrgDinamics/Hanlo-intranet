@@ -48,6 +48,8 @@ export default async function NuevaPage({ searchParams }: PageProps<"/cotizacion
           observaciones: "",
           comentarios: "",
           movilidad: 0,
+          movilidad_costo: 0,
+          movilidad_factor: null,
         }}
       />
     </>
